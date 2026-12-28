@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "School Bill Generator",
+  "short_name": "School Bill",
+  "description": "Generate, preview and print student fee demand bills.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1f5",
+  "theme_color": "#07549a",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

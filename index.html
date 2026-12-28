@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#07549a" name="theme-color"/>
+<meta content="School Bill Generator. Create, preview and print student fee demand bills." name="description"/>
+<meta content="yes" name="mobile-web-app-capable"/>
+<meta content="yes" name="apple-mobile-web-app-capable"/>
+<meta content="default" name="apple-mobile-web-app-status-bar-style"/>
+<meta content="School Bill" name="apple-mobile-web-app-title"/>
+<link href="./manifest.webmanifest" rel="manifest"/>
+<link href="./assets/icons/icon-192.webp" rel="icon" sizes="192x192" type="image/webp"/>
+<link href="./assets/icons/icon-192.webp" rel="apple-touch-icon" type="image/webp"/>
+<title>School Bill Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet"/>
+<link data-purpose="Core styles" href="./css/base.css" rel="stylesheet"/><link data-purpose="Bill and print layout" href="./css/bill-layout.css" rel="stylesheet"/><link data-purpose="Application components" href="./css/components.css" rel="stylesheet"/></head>
+<body>
+<header class="app-header">
+<div class="app-heading">
+<div>
+
+<h1>Demand Bill Generator</h1>
+
+</div>
+</div>
+</header><div class="app-shell"><section aria-label="Bill dates" class="global-bill-setup" id="globalBillSetup"><div class="bill-dates" id="billDates">
+<div class="field">
+<label for="billDate">Bill date</label>
+<input id="billDate" type="date"/>
+</div>
+<div class="field">
+<label for="billingMonth">Billing month</label>
+<input id="billingMonth" type="month"/>
+</div>
+<div class="field">
+<label for="dueDate">Payment deadline</label>
+<input id="dueDate" type="date"/>
+</div>
+
+</div></section><main class="app-workspace" id="appWorkspace"><section class="tab-panel" data-tab-panel="preview" id="tab-preview">
+<section class="control-section preview-control-section" id="preview-section">
+<div class="section-content preview-settings-content">
+<div class="preview-mode-control" role="group" aria-label="Preview bill mode">
+<button class="preview-mode-button is-active" id="previewDemoBtn" type="button" data-preview-mode="demo" aria-pressed="true">Demo bills</button>
+<button class="preview-mode-button" id="previewRealBtn" type="button" data-preview-mode="real" aria-pressed="false">Real bills</button>
+</div>
+<div class="field" id="sampleCountField">
+<label for="sampleCount">Demo bills to show</label>
+<select id="sampleCount">
+<option value="1">1 bill</option>
+<option selected="" value="2">2 bills</option>
+<option value="3">3 bills</option>
+<option value="4">4 bills</option>
+<option value="5">5 bills</option>
+<option value="6">6 bills</option>
+</select>
+</div>
+</div>
+</section>
+<div class="bill-preview-viewport" id="billPreviewViewport"><div aria-label="Demand bill preview" class="pages" id="pages" role="region"></div></div>
+</section><section class="tab-panel" data-tab-panel="import" id="tab-import"><details class="control-section import-section" id="import-section" open="">
+<summary>
+<span class="section-icon">01</span>
+<span class="section-summary-text"><strong>Import students</strong><small>Excel, CSV or choose a sample</small></span>
+<span aria-hidden="true" class="section-chevron">⌄</span>
+</summary>
+<div class="section-content">
+<div class="import-primary">
+<div class="field">
+<label for="csvFile">Import student bills (Excel / CSV)</label>
+<label class="file-button" for="csvFile">Choose Excel / CSV</label>
+<input accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="csvFile" type="file"/>
+</div>
+</div>
+<div class="import-secondary-actions">
+<button class="secondary" id="sampleBtn" type="button">Download CSV template</button>
+<button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
+<button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
+<span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
+<div class="hint">
+    Excel/CSV headers: name, class, roll, month, tuition, transport, generator, examination, annual, previousDues.
+    Choose one or more worksheets during import (internet is required to load the Excel reader on first use). Amounts are in rupees. Four bills are placed on each A4 portrait page.
+  </div>
+</div>
+</details></section><section class="tab-panel" data-tab-panel="fees" id="tab-fees"><details class="control-section" id="fee-section">
+<summary>
+<span class="section-icon">02</span>
+<span class="section-summary-text"><strong>Fee configuration</strong><small>Common fees, extra items and amount display</small></span>
+<span aria-hidden="true" class="section-chevron">⌄</span>
+</summary>
+<div class="section-content fee-settings-content"><div class="field">
+<label for="emptyAmountMode">Blank fee cells</label>
+<select id="emptyAmountMode">
+<option value="blank">Keep blank</option>
+<option value="zero">Fill with 0</option>
+</select>
+</div>
+<div class="field">
+<label for="zeroDisplayMode">Existing zero values</label>
+<select id="zeroDisplayMode">
+<option value="show">Show 0</option>
+<option value="blank">Convert 0 to blank</option>
+</select>
+</div>
+<div class="field toggle-field">
+<input checked="" id="skipZeroBills" type="checkbox"/>
+<label for="skipZeroBills">Skip bills with ₹0 total</label>
+</div>
+<div class="field toggle-field">
+<input checked="" id="hideZeroFeeItems" type="checkbox"/>
+<label for="hideZeroFeeItems">Hide fee items with ₹0 value</label>
+</div>
+<div class="field toggle-field">
+<input checked="" id="showTotalValue" type="checkbox"/>
+<label for="showTotalValue">Show total value on bill</label>
+</div>
+<div class="field toggle-field">
+<input checked="" id="showOnlyAvailableFees" type="checkbox"/>
+<label for="showOnlyAvailableFees">Show only fee items with an entered amount</label>
+</div>
+<div class="field common-fee-field">
+<label for="commonFeeLabel">Common fee name</label>
+<input id="commonFeeLabel" maxlength="45" placeholder="e.g. Activity Fee" type="text"/>
+</div>
+<div class="field common-fee-field">
+<label for="commonFeeAmount">Amount (₹) for every student</label>
+<input id="commonFeeAmount" inputmode="decimal" min="0" placeholder="e.g. 100" step="0.01" type="number"/>
+</div>
+<section aria-label="Additional fee items" class="extra-fees">
+<div class="extra-fees-heading">
+<strong>Additional fee items</strong>
+<button class="secondary" id="addExtraFeeBtn" type="button">+ Add fee item</button>
+</div>
+<div id="extraFeeRows"></div>
+<div class="extra-fees-note">Add any missed fee item later. Each added item and amount is applied to every student bill; totals recalculate automatically.</div>
+</section>
+</div>
+</details></section><section class="tab-panel" data-tab-panel="more" id="tab-more"><details class="control-section" id="school-section">
+<summary>
+<span class="section-icon">03</span>
+<span class="section-summary-text"><strong>School details</strong><small>School name, address, contact and logo</small></span>
+<span aria-hidden="true" class="section-chevron">⌄</span>
+</summary>
+<div class="section-content">
+<div class="school-settings">
+<div class="school-settings-heading">School details settings</div>
+<div class="school-settings-grid">
+<div class="school-profile-fields">
+<div class="field school-name-field">
+<label for="schoolNameInput">School name</label>
+<input id="schoolNameInput" maxlength="90" type="text" value="Demo School"/>
+</div>
+<div class="field">
+<label for="schoolAddressInput">School address</label>
+<input id="schoolAddressInput" maxlength="120" type="text" value="Sample Address, City"/>
+</div>
+<div class="field">
+<label for="schoolEmailInput">School email</label>
+<input id="schoolEmailInput" maxlength="120" type="email" value="school@example.com"/>
+</div>
+<div class="field">
+<label for="schoolWebsiteInput">School website</label>
+<input id="schoolWebsiteInput" maxlength="120" type="text" value="www.example.com"/>
+</div>
+<span class="settings-note">School details are saved automatically in this browser using local storage.</span>
+<label class="school-name-stretch-option" for="stretchSchoolName">
+<input checked="" id="stretchSchoolName" type="checkbox"/>
+<span>Stretch school name to fill available width</span>
+</label>
+</div>
+<div class="school-logo-settings-panel">
+<div class="field school-logo-upload-field">
+<label for="schoolLogoInput">School logo</label>
+<input accept="image/png,image/jpeg,image/webp" id="schoolLogoInput" type="file"/>
+</div>
+<button class="secondary" id="resetLogoBtn" type="button">Restore default logo</button>
+<div class="school-logo-preview-wrap">
+<img alt="Application icon preview" class="school-logo-preview" id="schoolLogoPreview" src="./assets/icons/icon-512.webp"/>
+<div class="school-logo-preview-meta">
+<strong>Current logo</strong>
+<small id="schoolLogoPreviewCaption">Default school logo</small>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</details><details class="control-section" id="advanced-output-section">
+<summary><span class="section-icon">05</span><span class="section-summary-text"><strong>Advanced bill output</strong><small>Typography, student details and copy designation</small></span><span aria-hidden="true" class="section-chevron">⌄</span></summary>
+<div class="section-content preview-settings-content">
+<div class="settings-subheading">Bill text appearance</div>
+<div class="field static-text-color-field">
+<label for="staticTextColor">Static text colour</label>
+<div class="static-text-color-control">
+<input aria-describedby="staticTextColorHint" id="staticTextColor" type="color" value="#526174"/>
+<output for="staticTextColor" id="staticTextColorValue">#526174</output>
+</div>
+<small class="settings-note" id="staticTextColorHint">One colour is applied to all static labels and descriptions. Dynamic values remain black and bold. Header design is unchanged.</small>
+</div>
+<div class="settings-subheading">Student details layout</div>
+<div class="field">
+<label for="studentDetailsLayout">Layout style</label>
+<select id="studentDetailsLayout">
+<option value="separate">Separate rows (Student Name / Class, Father's Name / Roll No.)</option>
+<option value="compact">Compact rows (Student Name / Father's Name, Class / Section / Roll No.)</option>
+</select>
+<small class="settings-note">Choose how student and parent details are arranged on every bill. The preview and printed bills update together.</small>
+</div>
+<div class="settings-subheading">Required student details</div>
+<div class="required-student-fields" id="requiredStudentFields">
+<div class="field toggle-field"><input checked disabled id="requireStudentName" type="checkbox"/><label for="requireStudentName">Student Name (always required)</label></div>
+<div class="field toggle-field"><input id="requireFatherName" type="checkbox"/><label for="requireFatherName">Father's Name</label></div>
+<div class="field toggle-field"><input id="requireClassName" type="checkbox"/><label for="requireClassName">Class</label></div>
+<div class="field toggle-field"><input id="requireSection" type="checkbox"/><label for="requireSection">Section</label></div>
+<div class="field toggle-field"><input id="requireRoll" type="checkbox"/><label for="requireRoll">Roll Number</label></div>
+<small class="settings-note">If a required value is missing, that student's bill is skipped and reported. Other valid bills continue normally.</small>
+</div>
+<div class="settings-subheading">Document identification</div>
+<div class="field toggle-field">
+<input id="showCopyDesignation" type="checkbox"/>
+<label for="showCopyDesignation">Show copy designation</label>
+</div>
+<div class="field" id="copyDesignationTextField">
+<label for="copyDesignationText">Copy designation text</label>
+<input id="copyDesignationText" maxlength="30" placeholder="e.g. Parent's Copy, Office Copy, Duplicate Copy" type="text" value="Parent's Copy"/>
+<small class="settings-note">Hidden by default. Enable the option to print the designation below DEMAND BILL.</small>
+</div>
+</div>
+</details><details class="control-section" id="upi-qr-section">
+<summary><span class="section-icon">06</span><span class="section-summary-text"><strong>UPI payment QR</strong><small>Payment details, QR appearance and payment note</small></span><span aria-hidden="true" class="section-chevron">⌄</span></summary>
+<div class="section-content preview-settings-content">
+<div class="field toggle-field"><input id="enableUpiQr" type="checkbox"/><label for="enableUpiQr">Show UPI payment QR on bills</label></div>
+<div id="upiCommonSettings">
+<div class="settings-subheading">Common QR appearance</div>
+<div class="upi-qr-appearance-grid">
+<div class="field"><label for="upiQrSize">Printed QR size</label><select id="upiQrSize"><option value="small">Small · 18 mm</option><option selected="" value="medium">Medium · 22 mm</option><option value="large">Large · 26 mm</option></select></div>
+<div class="field toggle-field upi-caption-toggle"><input id="upiShowLabel" type="checkbox"/><label for="upiShowLabel">Show caption below QR</label></div>
+<div class="field upi-qr-caption-field"><label for="upiQrLabel">QR caption</label><input id="upiQrLabel" maxlength="32" placeholder="Scan to Pay" type="text" value="Scan to Pay"/></div>
+</div>
+</div>
+<div class="field"><label for="upiPayloadMode">QR mode</label><select id="upiPayloadMode"><option value="generated">Dynamic QR — use existing settings</option><option selected="" value="custom">Single QR Content — same QR on every bill</option></select><small class="settings-note">Dynamic QR uses the existing UPI fields and can change for each student or bill. Single QR Content prints the same manually entered QR content on every bill.</small></div>
+<div id="upiGeneratedSettings">
+<div class="field"><label for="upiIdInput">UPI ID (VPA)</label><input aria-describedby="upiVpaHint" autocapitalize="none" autocomplete="off" id="upiIdInput" maxlength="100" placeholder="schoolfees@okaxis" spellcheck="false" type="text"/><small aria-live="polite" class="settings-note" id="upiVpaHint">Example format: schoolfees@okaxis. Enter the school's bank-verified UPI ID.</small></div>
+<div class="field"><label for="upiPayeeInput">Payee name</label><input autocomplete="organization" id="upiPayeeInput" maxlength="80" placeholder="School name" type="text"/></div>
+<div class="settings-subheading">Payment details in QR</div>
+<div class="field toggle-field"><input id="upiIncludeAmount" type="checkbox"/><label for="upiIncludeAmount">Include bill amount in QR and caption</label></div>
+<div class="field toggle-field"><input id="upiIncludePayee" type="checkbox"/><label for="upiIncludePayee">Include payee name</label></div>
+<div class="settings-subheading">Optional merchant parameters</div>
+<div class="field"><label for="upiMerchantCode">Merchant category code (mc)</label><input id="upiMerchantCode" inputmode="numeric" maxlength="10" placeholder="e.g. 0000 or 7399" type="text"/></div>
+<div class="field"><label for="upiMode">Payment mode (mode)</label><input id="upiMode" maxlength="10" placeholder="e.g. 02" type="text"/></div>
+<div class="field"><label for="upiPurpose">Payment purpose (purpose)</label><input id="upiPurpose" maxlength="10" placeholder="e.g. 00" type="text"/></div>
+<div class="field"><label for="upiRefUrl">Reference URL (refUrl)</label><input id="upiRefUrl" maxlength="300" placeholder="https://example.com/upi-reference" type="url"/></div>
+<div class="field"><label for="upiExtraMeta">Additional metadata (x_meta)</label><input id="upiExtraMeta" maxlength="250" placeholder="Optional provider metadata" type="text"/></div>
+<div class="field toggle-field"><input id="upiIncludeReference" type="checkbox"/><label for="upiIncludeReference">Include bill reference for reconciliation</label></div>
+<div class="settings-subheading">Payment note</div>
+<div class="field toggle-field"><input id="upiIncludeStudent" type="checkbox"/><label for="upiIncludeStudent">Include student name in payment note</label></div>
+<div class="field toggle-field"><input id="upiIncludeRoll" type="checkbox"/><label for="upiIncludeRoll">Include roll number in payment note</label></div>
+<div class="field toggle-field"><input id="upiIncludeMonth" type="checkbox"/><label for="upiIncludeMonth">Include billing month in payment note</label></div>
+<small class="settings-note">The amount, payee name and bill reference can be included or omitted from the UPI payment request. Scanning does not confirm that payment was received. Verify the UPI ID with the receiving bank before publishing bills.</small>
+</div>
+<div hidden="" id="upiCustomSettings">
+<div class="field"><label for="upiCustomContent">Single QR Content</label><textarea autocapitalize="off" id="upiCustomContent" maxlength="3000" placeholder="upi://pay?pa=example@bank&amp;pn=School&amp;cu=INR" rows="5" spellcheck="false"></textarea><small class="settings-note">Enter the complete QR content once. This exact same content is used for every bill. It can be a UPI payment URI, URL or plain text; student details, bill amount and other dynamic fields are not appended.</small></div>
+</div></div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
+<button aria-label="Print / Save PDF" disabled="" id="printBtn" title="Print / Save PDF" type="button">
+<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
+</button>
+</div></footer><nav aria-label="Main navigation" class="bottom-tabs">
+<a aria-current="page" data-tab="preview" href="#preview"><span class="tab-icon">▤</span><span>Preview</span></a>
+<a data-tab="import" href="#import"><span class="tab-icon">⇧</span><span>Import</span></a>
+<a data-tab="fees" href="#fees"><span class="tab-icon">₹</span><span>Fees</span></a>
+<a data-tab="more" href="#more"><span class="tab-icon">⚙</span><span>More</span></a>
+<button aria-label="Quick settings" class="quick-settings-trigger" id="quickSettingsOpen" title="Quick settings" type="button"><span class="quick-settings-icon" aria-hidden="true">⚙</span><span>Quick settings</span></button>
+</nav></div>
+<div aria-labelledby="importWizardTitle" aria-modal="true" class="import-overlay" id="importWizard" role="dialog">
+<div class="import-dialog">
+<header class="import-dialog-header">
+<div>
+<div class="import-step-label" id="importStepLabel">STEP 1 OF 2 · CONFIGURE</div>
+<h2 id="importWizardTitle">Review import data</h2>
+<div class="import-muted" id="importStepDescription">Select worksheets, choose the header row and map columns.</div>
+</div>
+<button aria-label="Close import review" class="import-close" id="importClose" type="button">×</button>
+</header>
+<div class="import-file-summary" id="importFileSummary"></div>
+<section id="importConfigureStep">
+<div class="worksheet-selection">
+<div class="worksheet-selection-header">
+<div>
+<strong>Choose worksheets</strong>
+<p class="import-muted" id="sheetSelectionSummary">Select the worksheets containing student bill data.</p>
+</div>
+<div class="worksheet-selection-actions">
+<button class="secondary" id="selectAllSheets" type="button">Select all</button>
+<button class="secondary" id="clearSheetSelection" type="button">Clear</button>
+</div>
+</div>
+<div class="sheet-selection-list" id="sheetSelectionList"></div>
+</div>
+<div class="import-muted import-selection-hint">Header rows are detected automatically. Review each selected worksheet and adjust field mapping only when needed.</div>
+<div class="import-sheet-list" id="importSheetList"></div>
+</section>
+<section hidden="" id="importReviewStep">
+<div class="import-review-summary" id="importReviewSummary"></div>
+<div class="import-review-table" id="importReviewTable"></div>
+<div class="import-review-issues" id="importReviewIssues"></div>
+</section>
+<div class="import-error" id="importWizardError" role="alert"></div>
+<footer class="import-actions">
+<button class="secondary" id="importCancel" type="button">Cancel</button>
+<button class="secondary" hidden="" id="importBack" type="button">Back to mapping</button>
+<button id="importContinue" type="button">Review mapped data</button>
+<button hidden="" id="importConfirm" type="button">Confirm and import</button>
+</footer>
+</div>
+</div>
+<div class="quick-settings-backdrop" hidden="" id="quickSettingsModal">
+<section aria-labelledby="quickSettingsTitle" aria-modal="true" class="quick-settings-dialog" role="dialog">
+<header class="quick-settings-header">
+<div><h2 id="quickSettingsTitle">Quick settings</h2><p>Frequently used bill options</p></div>
+<button aria-label="Close quick settings" class="secondary icon-close" id="quickSettingsClose" type="button">×</button>
+</header>
+<div class="quick-settings-body">
+<div class="quick-setting-group"><div class="quick-date-heading"><strong>Bill Month</strong><label class="quick-billing-month-field"><input aria-label="Bill Month" id="quickBillingMonth" type="month"/></label></div><div class="quick-date-grid">
+<label>Bill Date<input id="quickBillDate" type="date"/></label>
+<label class="quick-date-deadline">Due Date<input id="quickDueDate" type="date"/></label>
+</div></div>
+<div class="quick-setting-group"><strong>Bill output</strong>
+<label class="quick-toggle"><input id="quickSkipZeroBills" type="checkbox"/> Skip bills with ₹0 total</label>
+<label class="quick-toggle"><input id="quickHideZeroFeeItems" type="checkbox"/> Hide fee items with ₹0 value</label>
+<label class="quick-toggle"><input id="quickShowTotalValue" type="checkbox"/> Show total value on bill</label>
+</div>
+<p class="quick-settings-note">These controls are shortcuts to the full settings. Changes are saved automatically on this device.</p>
+</div>
+<footer class="quick-settings-footer"><button id="quickSettingsDone" type="button">Done</button></footer>
+</section>
+</div><div class="mapping-overlay" hidden="" id="fieldMappingModal">
+<section aria-labelledby="fieldMappingTitle" aria-modal="true" class="mapping-dialog" role="dialog">
+<header class="mapping-dialog-header">
+<div>
+<span class="mapping-eyebrow">WORKSHEET CONFIGURATION</span>
+<h2 id="fieldMappingTitle">Map fields</h2>
+<p id="fieldMappingSubtitle">Match your spreadsheet columns to bill fields.</p>
+</div>
+<button aria-label="Close field mapping" class="mapping-close" id="fieldMappingClose" type="button">×</button>
+</header>
+<div class="mapping-dialog-body">
+<label class="mapping-header-control">Header row
+        <select id="mappingHeaderRow"></select>
+<small id="mappingHeaderHint"></small>
+</label>
+<div class="mapping-fields" id="mappingFields"></div>
+<section class="mapping-preview">
+<div class="mapping-preview-heading">
+<strong>Sample data preview</strong>
+<span id="mappingPreviewCount"></span>
+</div>
+<div class="mapping-preview-table-wrap" id="mappingPreviewTable"></div>
+</section>
+</div>
+<footer class="mapping-dialog-footer">
+<button class="secondary" id="fieldMappingCancel" type="button">Cancel</button>
+<button id="fieldMappingSave" type="button">Save mapping</button>
+</footer>
+</section>
+</div><script defer="True" src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script><script defer="True" src="./js/app.js"></script><script defer="True" id="mobile-pinch-zoom-script-v80" src="./js/zoom-mobile.js"></script><script defer="True" id="desktop-preview-zoom-script-v83" src="./js/zoom-desktop.js"></script><script defer="True" src="./js/pwa.js"></script></body>
+</html>

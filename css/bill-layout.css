@@ -1,0 +1,1831 @@
+/* Bill preview, A4 layout, fee table and print styling. */
+/* Keep payment instructions and QR together immediately after the fee table. */
+  .bill-payment-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 3mm;
+    width: 100%;
+    flex: 0 0 auto;
+    min-height: 0;
+    margin-top: 1.5mm;
+    box-sizing: border-box;
+  }
+  .bill-payment-row .pay-line-label,
+  .bill-payment-row .pay-line-deadline {
+    display: block !important;
+    white-space: normal !important;
+    width: 100%;
+  }
+  .bill-payment-row .pay-blank {
+    display: inline !important;
+    white-space: normal !important;
+  }
+  .bill-payment-row .pay-line {
+    flex: 1 1 auto;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0;
+    min-height: 0 !important;
+    margin: 0 !important;
+    align-self: flex-start;
+  }
+  .bill-payment-row .upi-payment {
+    position: static !important;
+    flex: 0 0 var(--upi-qr-size, 22mm) !important;
+    width: var(--upi-qr-size, 22mm) !important;
+    max-width: var(--upi-qr-size, 22mm) !important;
+    margin: 0 !important;
+  }
+  .bill-payment-row .upi-payment-code {
+    flex: 0 0 var(--upi-qr-size, 22mm) !important;
+    width: var(--upi-qr-size, 22mm) !important;
+    height: var(--upi-qr-size, 22mm) !important;
+  }
+  .bill.has-upi-qr .bill-footer {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 9mm !important;
+    max-height: none !important;
+    margin-top: auto !important;
+    align-items: flex-end !important;
+  }
+  .bill.has-upi-qr .bill-footer-main {
+    height: auto !important;
+    min-height: 9mm !important;
+    align-self: flex-end !important;
+    align-items: flex-end !important;
+  }
+  @media print {
+    .print-page .bill-payment-row {
+      display: flex !important;
+      align-items: flex-start !important;
+      justify-content: space-between !important;
+      gap: 3mm !important;
+      width: 100% !important;
+      flex: 0 0 auto !important;
+      margin-top: 1.5mm !important;
+    }
+    .print-page .bill-payment-row .pay-line-label,
+    .print-page .bill-payment-row .pay-line-deadline {
+      display: block !important;
+      white-space: normal !important;
+      width: 100% !important;
+    }
+    .print-page .bill-payment-row .pay-blank {
+      display: inline !important;
+      white-space: normal !important;
+    }
+    .print-page .bill-payment-row .pay-line {
+      flex: 1 1 auto !important;
+      width: auto !important;
+      max-width: none !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+    }
+    .print-page .bill-payment-row .upi-payment {
+      position: static !important;
+      display: flex !important;
+      flex: 0 0 var(--upi-qr-size, 22mm) !important;
+      width: var(--upi-qr-size, 22mm) !important;
+      max-width: var(--upi-qr-size, 22mm) !important;
+      margin: 0 !important;
+    }
+    .print-page .bill-payment-row .upi-payment-code {
+      width: var(--upi-qr-size, 22mm) !important;
+      height: var(--upi-qr-size, 22mm) !important;
+    }
+    .print-page .bill.has-upi-qr .bill-footer {
+      flex: 0 0 auto !important;
+      height: auto !important;
+      min-height: 9mm !important;
+      max-height: none !important;
+      margin-top: auto !important;
+    }
+    .print-page .bill.has-upi-qr .bill-footer-main {
+      height: auto !important;
+      min-height: 9mm !important;
+      align-self: flex-end !important;
+    }
+  }
+
+/*
+   * Fixed bill anatomy:
+   * header + student details + flexible fee table + payment/QR row + footer.
+   * The fee table receives all remaining vertical space. Its flex-space row
+   * absorbs unused height; real fee rows remain visible and push the table
+   * toward its natural height when the item count increases.
+   */
+  .bill {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .bill .fee-table,
+  .bill:not(.compact-billing) .fee-table,
+  .bill.compact-billing .fee-table,
+  .bill.has-upi-qr .fee-table {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+  }
+  .bill .fee-table tbody tr.flex-space,
+  .bill.has-upi-qr .fee-table tbody tr.flex-space {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .bill .bill-payment-row {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    margin-top: 1.5mm !important;
+  }
+  .bill .bill-footer {
+    flex: 0 0 auto !important;
+    margin-top: auto !important;
+    min-height: 9mm !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  /* For dense bills, tighten table typography progressively instead of
+     allowing item rows to collide with the QR or footer. */
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table {
+    font-size: 7.7pt !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(9)) .fee-table {
+    font-size: 7.2pt !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(11)) .fee-table {
+    font-size: 6.7pt !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(13)) .fee-table {
+    font-size: 6.2pt !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table th,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table td {
+    padding-top: .35mm !important;
+    padding-bottom: .35mm !important;
+  }
+  @media print {
+    .print-page .bill .fee-table,
+    .print-page .bill:not(.compact-billing) .fee-table,
+    .print-page .bill.compact-billing .fee-table,
+    .print-page .bill.has-upi-qr .fee-table {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      height: auto !important;
+    }
+    .print-page .bill .fee-table tbody tr.flex-space,
+    .print-page .bill.has-upi-qr .fee-table tbody tr.flex-space {
+      height: auto !important;
+      min-height: 0 !important;
+    }
+    .print-page .bill .bill-payment-row {
+      flex: 0 0 auto !important;
+      margin-top: 1.5mm !important;
+    }
+    .print-page .bill .bill-footer {
+      flex: 0 0 auto !important;
+      margin-top: auto !important;
+      min-height: 9mm !important;
+      height: auto !important;
+      max-height: none !important;
+    }
+  }
+
+/* Fixed bottom zone: fee table ends immediately above it; QR is bottom-right. */
+  .bill {
+    display:flex !important;
+    flex-direction:column !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+  }
+  .bill .fee-table,
+  .bill:not(.compact-billing) .fee-table,
+  .bill.compact-billing .fee-table {
+    flex:1 1 0% !important;
+    min-height:0 !important;
+    height:auto !important;
+    margin-bottom:0 !important;
+  }
+  .bill .fee-table tbody tr.flex-space {
+    height:auto !important;
+    min-height:0 !important;
+  }
+  .bill .bill-bottom-area {
+    display:flex !important;
+    flex:0 0 auto !important;
+    align-items:stretch !important;
+    justify-content:space-between !important;
+    gap:2mm !important;
+    width:100% !important;
+    min-height:9mm !important;
+    margin-top:0 !important;
+    box-sizing:border-box !important;
+  }
+  .bill .bill-bottom-area.has-upi-qr {
+    min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+  }
+  .bill .bill-bottom-left {
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    justify-content:space-between !important;
+    align-items:stretch !important;
+    min-width:0 !important;
+    width:auto !important;
+    height:100% !important;
+    gap:2mm !important;
+  }
+  .bill .bill-bottom-left .pay-line {
+    flex:0 0 auto !important;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    margin:0 !important;
+    align-self:stretch !important;
+    white-space:normal !important;
+  }
+  .bill .bill-bottom-left .pay-line-label,
+  .bill .bill-bottom-left .pay-line-deadline {
+    display:block !important;
+    white-space:normal !important;
+    width:100% !important;
+  }
+  .bill .bill-bottom-left .pay-blank {
+    display:inline !important;
+    white-space:normal !important;
+  }
+  .bill .bill-bottom-left .bill-footer {
+    display:flex !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:8mm !important;
+    max-height:none !important;
+    margin:auto 0 0 !important;
+    align-items:flex-end !important;
+    overflow:visible !important;
+  }
+  .bill .bill-bottom-left .bill-footer-main {
+    display:flex !important;
+    flex:1 1 auto !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:auto !important;
+    min-height:8mm !important;
+    align-items:flex-end !important;
+    justify-content:space-between !important;
+    gap:2mm !important;
+    padding:0 1mm 1mm 0 !important;
+    box-sizing:border-box !important;
+  }
+  .bill .bill-bottom-area > .upi-payment {
+    position:static !important;
+    display:flex !important;
+    flex:0 0 var(--upi-qr-size, 22mm) !important;
+    align-self:flex-end !important;
+    width:var(--upi-qr-size, 22mm) !important;
+    max-width:var(--upi-qr-size, 22mm) !important;
+    margin:0 !important;
+  }
+  .bill .bill-bottom-area > .upi-payment .upi-payment-code {
+    flex:0 0 var(--upi-qr-size, 22mm) !important;
+    width:var(--upi-qr-size, 22mm) !important;
+    height:var(--upi-qr-size, 22mm) !important;
+  }
+  @media print {
+    .print-page .bill .fee-table,
+    .print-page .bill:not(.compact-billing) .fee-table,
+    .print-page .bill.compact-billing .fee-table {
+      flex:1 1 0% !important;
+      min-height:0 !important;
+      height:auto !important;
+      margin-bottom:0 !important;
+    }
+    .print-page .bill .fee-table tbody tr.flex-space {
+      height:auto !important;
+      min-height:0 !important;
+    }
+    .print-page .bill .bill-bottom-area {
+      display:flex !important;
+      flex:0 0 auto !important;
+      align-items:stretch !important;
+      margin-top:0 !important;
+    }
+    .print-page .bill .bill-bottom-area.has-upi-qr {
+      min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+      height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+      max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    }
+    .print-page .bill .bill-bottom-left {
+      display:flex !important;
+      flex:1 1 auto !important;
+      flex-direction:column !important;
+      justify-content:space-between !important;
+      min-width:0 !important;
+      height:100% !important;
+    }
+    .print-page .bill .bill-bottom-left .pay-line {
+      width:100% !important;
+      max-width:none !important;
+      min-height:0 !important;
+      margin:0 !important;
+    }
+    .print-page .bill .bill-bottom-left .pay-line-label,
+    .print-page .bill .bill-bottom-left .pay-line-deadline {
+      display:block !important;
+      white-space:normal !important;
+      width:100% !important;
+    }
+    .print-page .bill .bill-bottom-left .bill-footer {
+      display:flex !important;
+      flex:0 0 auto !important;
+      height:auto !important;
+      min-height:8mm !important;
+      max-height:none !important;
+      margin:auto 0 0 !important;
+    }
+    .print-page .bill .bill-bottom-left .bill-footer-main {
+      display:flex !important;
+      flex:1 1 auto !important;
+      width:100% !important;
+      min-width:0 !important;
+      height:auto !important;
+      min-height:8mm !important;
+      align-items:flex-end !important;
+      justify-content:space-between !important;
+    }
+    .print-page .bill .bill-bottom-area > .upi-payment {
+      position:static !important;
+      display:flex !important;
+      flex:0 0 var(--upi-qr-size, 22mm) !important;
+      align-self:flex-end !important;
+      width:var(--upi-qr-size, 22mm) !important;
+      max-width:var(--upi-qr-size, 22mm) !important;
+      margin:0 !important;
+    }
+    .print-page .bill .bill-bottom-area > .upi-payment .upi-payment-code {
+      width:var(--upi-qr-size, 22mm) !important;
+      height:var(--upi-qr-size, 22mm) !important;
+    }
+  }
+
+/* Override the older QR layout rules, which target .bill.has-upi-qr
+     and otherwise win over generic bottom-area rules by specificity. */
+  .bill.has-upi-qr {
+    display:flex !important;
+    flex-direction:column !important;
+    gap:1mm !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+  }
+  .bill.has-upi-qr .fee-table {
+    flex:1 1 0% !important;
+    min-height:0 !important;
+    height:auto !important;
+    margin:0 !important;
+  }
+  .bill.has-upi-qr .fee-table tbody tr.flex-space {
+    height:auto !important;
+    min-height:0 !important;
+  }
+  .bill.has-upi-qr .bill-bottom-area {
+    display:flex !important;
+    flex:0 0 calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    align-items:stretch !important;
+    gap:2mm !important;
+    margin:0 !important;
+    overflow:visible !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left {
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    justify-content:space-between !important;
+    align-items:stretch !important;
+    width:auto !important;
+    min-width:0 !important;
+    height:100% !important;
+    min-height:0 !important;
+    gap:1mm !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left .pay-line {
+    flex:0 0 auto !important;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    margin:0 !important;
+    white-space:normal !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left .pay-line-label,
+  .bill.has-upi-qr .bill-bottom-left .pay-line-deadline {
+    display:block !important;
+    width:100% !important;
+    white-space:normal !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left .pay-blank {
+    display:inline !important;
+    white-space:normal !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left .bill-footer {
+    display:flex !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:8mm !important;
+    max-height:none !important;
+    margin:auto 0 0 !important;
+    align-items:flex-end !important;
+    overflow:visible !important;
+  }
+  .bill.has-upi-qr .bill-bottom-left .bill-footer-main {
+    display:flex !important;
+    flex:1 1 auto !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:8mm !important;
+    min-width:0 !important;
+    align-items:flex-end !important;
+    justify-content:space-between !important;
+    gap:2mm !important;
+    padding:0 1mm 1mm 0 !important;
+    box-sizing:border-box !important;
+  }
+  .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    position:static !important;
+    display:flex !important;
+    flex:0 0 var(--upi-qr-size, 22mm) !important;
+    width:var(--upi-qr-size, 22mm) !important;
+    max-width:var(--upi-qr-size, 22mm) !important;
+    min-width:var(--upi-qr-size, 22mm) !important;
+    height:auto !important;
+    margin:0 !important;
+    align-self:flex-end !important;
+    overflow:visible !important;
+  }
+  .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code {
+    display:grid !important;
+    flex:0 0 var(--upi-qr-size, 22mm) !important;
+    width:var(--upi-qr-size, 22mm) !important;
+    min-width:var(--upi-qr-size, 22mm) !important;
+    height:var(--upi-qr-size, 22mm) !important;
+    max-height:var(--upi-qr-size, 22mm) !important;
+  }
+  .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+    display:block !important;
+    line-height:1.05 !important;
+    white-space:nowrap !important;
+  }
+  @media print {
+    .print-page .bill.has-upi-qr .fee-table {
+      flex:1 1 0% !important;
+      min-height:0 !important;
+      height:auto !important;
+      margin:0 !important;
+    }
+    .print-page .bill.has-upi-qr .bill-bottom-area {
+      flex:0 0 calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+      height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+      min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+      max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+    }
+    .print-page .bill.has-upi-qr .bill-bottom-left {
+      height:100% !important;
+      min-height:0 !important;
+    }
+    .print-page .bill.has-upi-qr .bill-bottom-left .bill-footer {
+      height:auto !important;
+      min-height:8mm !important;
+      max-height:none !important;
+      margin:auto 0 0 !important;
+    }
+    .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+      flex:0 0 var(--upi-qr-size, 22mm) !important;
+      width:var(--upi-qr-size, 22mm) !important;
+      min-width:var(--upi-qr-size, 22mm) !important;
+    }
+    .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code {
+      width:var(--upi-qr-size, 22mm) !important;
+      height:var(--upi-qr-size, 22mm) !important;
+    }
+    /* Keep each bill fully inside its 2x2 A4 grid cell. */
+    .print-page .page {
+      width:202mm !important;
+      height:286mm !important;
+      min-height:286mm !important;
+      max-height:286mm !important;
+      grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+      grid-template-rows:repeat(2,minmax(0,1fr)) !important;
+      gap:4mm !important;
+      padding:2mm !important;
+      overflow:hidden !important;
+      box-sizing:border-box !important;
+    }
+    .print-page .page > .bill {
+      min-width:0 !important;
+      min-height:0 !important;
+      max-height:100% !important;
+      break-inside:avoid !important;
+      page-break-inside:avoid !important;
+      box-sizing:border-box !important;
+    }
+  }
+
+/* Reference-inspired school bill structure. The existing 2x2 A4 pagination is retained. */
+  .bill { gap:1.1mm !important; padding:1.8mm 2mm 2mm !important; border:.35mm solid #253142 !important; border-radius:.7mm !important; }
+  .bill .redesign-school-head { display:grid !important; grid-template-columns:17mm minmax(0,1fr) 22mm !important; gap:1.2mm !important; align-items:center !important; min-height:18mm !important; padding-bottom:1.1mm !important; border-bottom:.45mm solid #253142 !important; }
+  .bill .redesign-logo-wrap { width:16mm !important; height:16mm !important; display:grid !important; place-items:center !important; }
+  .bill .redesign-logo-wrap .logo { width:15mm !important; height:15mm !important; object-fit:contain !important; }
+  .bill .redesign-school-head .school-identity { display:flex !important; flex-direction:column !important; gap:.6mm !important; min-width:0 !important; }
+  .bill .redesign-school-head .school-name { margin:0 !important; color:#182536 !important; font-size:10.5pt !important; line-height:1.05 !important; letter-spacing:0 !important; }
+  .bill .redesign-school-head .school-place { margin:0 !important; font-size:7.2pt !important; line-height:1.05 !important; color:#475467 !important; }
+  .bill .redesign-school-head .school-contact { justify-content:center !important; gap:1.5mm !important; font-size:4.7pt !important; line-height:1.05 !important; }
+  .bill .redesign-school-head .school-contact-item { gap:.35mm !important; }
+  .bill .redesign-school-head .school-contact-item svg { width:1.7mm !important; height:1.7mm !important; flex-basis:1.7mm !important; }
+  .bill .redesign-bill-label { display:flex !important; flex-direction:column !important; align-items:stretch !important; justify-content:center !important; gap:.8mm !important; min-width:0 !important; text-align:center !important; }
+  .bill .redesign-bill-label strong { border:.35mm solid #253142 !important; padding:1mm .5mm !important; font-size:7pt !important; line-height:1 !important; white-space:nowrap !important; }
+  .bill .redesign-bill-label span,.bill .redesign-bill-label small { font-size:5.3pt !important; line-height:1 !important; color:#475467 !important; white-space:nowrap !important; }
+  .bill .redesign-period-row { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:1mm !important; padding:1.2mm 1.5mm !important; background:#f0f2f5 !important; border:.3mm solid #c8ced6 !important; border-radius:.5mm !important; font-size:6.2pt !important; line-height:1.1 !important; white-space:nowrap !important; }
+  .bill .redesign-period-row b { font-weight:800 !important; }
+  .bill .redesign-student-info { display:grid !important; grid-template-columns:1fr !important; gap:1.1mm !important; padding:1.6mm 2mm !important; border:.35mm solid #c8ced6 !important; border-radius:.5mm !important; font-size:7pt !important; line-height:1.1 !important; }
+  .bill .redesign-student-info .info-line { align-items:baseline !important; gap:1mm !important; }
+  .bill .redesign-student-info .info-line.two { grid-template-columns:1fr 1fr !important; gap:2mm !important; }
+  .bill .redesign-student-info .info-value { height:auto !important; border:0 !important; flex:1 1 auto !important; min-width:0 !important; font-weight:600 !important; }
+  .bill .redesign-fee-table, .bill.has-upi-qr .redesign-fee-table { flex:1 1 0% !important; min-height:0 !important; height:auto !important; font-size:6.4pt !important; line-height:1.08 !important; }
+  .bill .redesign-fee-table th,.bill .redesign-fee-table td { border:.3mm solid #9aa3af !important; padding:1mm 1.2mm !important; }
+  .bill .redesign-fee-table thead th { background:#f0f2f5 !important; color:#182536 !important; padding:1.2mm !important; }
+  .bill .redesign-fee-table .num { width:9% !important; text-align:center !important; }
+  .bill .redesign-fee-table .particular { width:63% !important; text-align:left !important; }
+  .bill .redesign-fee-table .amount { width:28% !important; text-align:right !important; white-space:nowrap !important; }
+  .bill .redesign-fee-table tbody td { vertical-align:middle !important; font-weight:500 !important; line-height:1.1 !important; overflow-wrap:anywhere !important; }
+  .bill .redesign-fee-table tbody tr.item-row { height:auto !important; min-height:5mm !important; }
+  .bill .redesign-fee-table tfoot td { background:#f0f2f5 !important; height:auto !important; padding:1.5mm 1.2mm !important; font-weight:800 !important; vertical-align:middle !important; }
+  .bill .redesign-fee-table tfoot td:nth-child(2) { text-align:left !important; padding-left:2mm !important; }
+  .bill .redesign-amount-words { flex:0 0 auto !important; padding:1mm 0 1.3mm !important; border-bottom:.3mm dashed #c8ced6 !important; font-size:5.8pt !important; line-height:1.2 !important; }
+  .bill .redesign-amount-words b { font-weight:800 !important; }
+  .bill .bill-bottom-area { flex:0 0 auto !important; min-height:calc(var(--upi-qr-size,22mm) + 3mm) !important; }
+  .bill .bill-bottom-left .pay-line { font-size:5.7pt !important; line-height:1.15 !important; }
+  .bill .bill-bottom-left .bill-footer { font-size:6pt !important; }
+  .bill .upi-payment-label { font-size:5.2pt !important; }
+  .bill:not(.has-upi-qr) .bill-bottom-area { min-height:10mm !important; }
+  @media print {
+    .print-page .bill { gap:1.1mm !important; }
+    .print-page .bill .redesign-school-head { display:grid !important; grid-template-columns:17mm minmax(0,1fr) 22mm !important; min-height:18mm !important; }
+    .print-page .bill .redesign-fee-table, .print-page .bill.has-upi-qr .redesign-fee-table { flex:1 1 0% !important; min-height:0 !important; height:auto !important; }
+    .print-page .bill .redesign-fee-table tbody tr.flex-space { height:auto !important; }
+    .print-page .bill .bill-bottom-area { flex:0 0 auto !important; }
+  }
+
+/* The dense-bill rule adds vertical padding for 7+ items; explicitly override it. */
+  .bill .fee-table tbody tr.item-row > td,
+  .bill .redesign-fee-table tbody tr.item-row > td {
+    padding-block:0 !important;
+    padding-top:0 !important;
+    padding-bottom:0 !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table tbody tr.item-row > td,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table tbody tr.item-row > td {
+    padding-block:0 !important;
+    padding-top:0 !important;
+    padding-bottom:0 !important;
+  }
+  @media print {
+    .print-page .bill .fee-table tbody tr.item-row > td,
+    .print-page .bill .redesign-fee-table tbody tr.item-row > td,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table tbody tr.item-row > td,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table tbody tr.item-row > td {
+      padding-block:0 !important;
+      padding-top:0 !important;
+      padding-bottom:0 !important;
+    }
+  }
+
+/*
+   * Keep real fee rows at intrinsic content height. The table itself still
+   * fills the bill's available height; its dedicated flex-space row absorbs
+   * the unused height instead of stretching every fee row.
+   */
+  .bill .fee-table,
+  .bill .redesign-fee-table {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    table-layout: fixed !important;
+  }
+  .bill .fee-table tbody tr.item-row,
+  .bill .redesign-fee-table tbody tr.item-row {
+    height: 1px !important;
+  }
+  .bill .fee-table tbody tr.item-row > td,
+  .bill .redesign-fee-table tbody tr.item-row > td {
+    height: auto !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-block: 0 !important;
+    line-height: 1.08 !important;
+    vertical-align: middle !important;
+  }
+  .bill .fee-table tbody tr.flex-space,
+  .bill .redesign-fee-table tbody tr.flex-space {
+    height: 100% !important;
+  }
+  .bill .fee-table tbody tr.flex-space > td,
+  .bill .redesign-fee-table tbody tr.flex-space > td {
+    height: 100% !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-block: 0 !important;
+  }
+  @media print {
+    .print-page .bill .fee-table,
+    .print-page .bill .redesign-fee-table {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      height: 0 !important;
+    }
+    .print-page .bill .fee-table tbody tr.item-row,
+    .print-page .bill .redesign-fee-table tbody tr.item-row {
+      height: 1px !important;
+    }
+    .print-page .bill .fee-table tbody tr.flex-space,
+    .print-page .bill .redesign-fee-table tbody tr.flex-space {
+      height: 100% !important;
+    }
+  }
+
+/* Readability hierarchy: preserve legibility before trying to save space. */
+  .bill .fee-table,
+  .bill .redesign-fee-table {
+    font-size:9pt !important;
+    line-height:1.16 !important;
+  }
+  .bill .fee-table thead th,
+  .bill .redesign-fee-table thead th {
+    font-size:9.2pt !important;
+    line-height:1.12 !important;
+  }
+  .bill .fee-table tbody td,
+  .bill .redesign-fee-table tbody td {
+    font-size:9pt !important;
+    line-height:1.16 !important;
+    font-weight:600 !important;
+  }
+  .bill .fee-table tfoot td,
+  .bill .redesign-fee-table tfoot td {
+    font-size:10.5pt !important;
+    line-height:1.12 !important;
+    font-weight:800 !important;
+  }
+  .bill .student-info { font-size:9.2pt !important; }
+  .bill .bill-bottom-left .pay-line { font-size:8.8pt !important; line-height:1.16 !important; }
+  /* Dense bills may tighten row padding, but must not shrink text below 8.5 pt. */
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(9)) .fee-table,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(11)) .fee-table,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(13)) .fee-table,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(9)) .redesign-fee-table,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(11)) .redesign-fee-table,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(13)) .redesign-fee-table {
+    font-size:8.5pt !important;
+    line-height:1.1 !important;
+  }
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table tbody td,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(9)) .fee-table tbody td,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(11)) .fee-table tbody td,
+  .bill:has(.fee-table tbody tr.item-row:nth-of-type(13)) .fee-table tbody td,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table tbody td,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(9)) .redesign-fee-table tbody td,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(11)) .redesign-fee-table tbody td,
+  .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(13)) .redesign-fee-table tbody td {
+    font-size:8.5pt !important;
+  }
+  @media print {
+    .print-page .bill .fee-table,
+    .print-page .bill .redesign-fee-table { font-size:9pt !important; line-height:1.16 !important; }
+    .print-page .bill .fee-table thead th,
+    .print-page .bill .redesign-fee-table thead th { font-size:9.2pt !important; }
+    .print-page .bill .fee-table tbody td,
+    .print-page .bill .redesign-fee-table tbody td { font-size:9pt !important; line-height:1.16 !important; }
+    .print-page .bill .fee-table tfoot td,
+    .print-page .bill .redesign-fee-table tfoot td { font-size:10.5pt !important; }
+    .print-page .bill .student-info { font-size:9.2pt !important; }
+    .print-page .bill .bill-bottom-left .pay-line { font-size:8.8pt !important; }
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(9)) .fee-table,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(11)) .fee-table,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(13)) .fee-table,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(9)) .redesign-fee-table,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(11)) .redesign-fee-table,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(13)) .redesign-fee-table {
+      font-size:8.5pt !important; line-height:1.1 !important;
+    }
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(7)) .fee-table tbody td,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(9)) .fee-table tbody td,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(11)) .fee-table tbody td,
+    .print-page .bill:has(.fee-table tbody tr.item-row:nth-of-type(13)) .fee-table tbody td,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(7)) .redesign-fee-table tbody td,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(9)) .redesign-fee-table tbody td,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(11)) .redesign-fee-table tbody td,
+    .print-page .bill:has(.redesign-fee-table tbody tr.item-row:nth-of-type(13)) .redesign-fee-table tbody td {
+      font-size:8.5pt !important;
+    }
+  }
+
+/*
+ * v75 reference layout:
+ * - fee item rows retain natural content height;
+ * - only the dedicated flex-space row absorbs unused table height;
+ * - total remains anchored at the bottom of the table;
+ * - amount-in-words and payment details remain below the table.
+ */
+.bill .redesign-fee-table,
+.bill.has-upi-qr .redesign-fee-table {
+  display: table !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 0 !important;
+  table-layout: fixed !important;
+}
+.bill .redesign-fee-table tbody tr.item-row {
+  height: 1px !important;
+  min-height: 0 !important;
+}
+.bill .redesign-fee-table tbody tr.item-row > td {
+  height: auto !important;
+  padding-top: .25mm !important;
+  padding-bottom: .25mm !important;
+  padding-block: .25mm !important;
+  line-height: 1.12 !important;
+  vertical-align: middle !important;
+}
+.bill .redesign-fee-table tbody tr.flex-space {
+  height: 100% !important;
+}
+.bill .redesign-fee-table tbody tr.flex-space > td {
+  height: 100% !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-block: 0 !important;
+}
+/* Descriptions remain regular/medium; only the amount column is bold. */
+.bill .redesign-fee-table tbody td.num,
+.bill .redesign-fee-table tbody td.particular {
+  font-weight: 500 !important;
+}
+.bill .redesign-fee-table tbody td.amount {
+  font-weight: 800 !important;
+}
+/* Total is the strongest element in the fee table. */
+.bill .redesign-fee-table tfoot td {
+  padding-top: 1.5mm !important;
+  padding-bottom: 1.5mm !important;
+  font-size: 8.8pt !important;
+  line-height: 1.12 !important;
+  font-weight: 800 !important;
+}
+.bill .redesign-fee-table tfoot td.amount {
+  font-size: 9.2pt !important;
+  font-weight: 800 !important;
+}
+/* Bottom text follows the reference: amount-in-words immediately below total,
+   then payment instruction/deadline, with thanks/signature at the foot. */
+.bill .redesign-amount-words {
+  display: block !important;
+  flex: 0 0 auto !important;
+  margin-top: 0 !important;
+  padding: 1mm 0 1.2mm !important;
+  font-size: 7.8pt !important;
+  line-height: 1.2 !important;
+  border-bottom: .3mm dashed #c8ced6 !important;
+}
+.bill .redesign-amount-words b {
+  font-weight: 800 !important;
+}
+.bill .bill-bottom-area {
+  flex: 0 0 auto !important;
+  min-height: calc(var(--upi-qr-size,22mm) + 3mm) !important;
+}
+.bill .bill-bottom-left .pay-line {
+  font-size: 7.6pt !important;
+  line-height: 1.2 !important;
+  font-weight: 500 !important;
+}
+.bill .bill-bottom-left .pay-line-label {
+  font-weight: 500 !important;
+}
+.bill .bill-bottom-left .pay-line-deadline {
+  display: block !important;
+  margin-top: .7mm !important;
+  font-size: 9pt !important;
+  line-height: 1.15 !important;
+  font-weight: 800 !important;
+}
+.bill .bill-bottom-left .bill-footer {
+  font-size: 7.8pt !important;
+  font-weight: 700 !important;
+}
+@media print {
+  .print-page .bill .redesign-fee-table,
+  .print-page .bill.has-upi-qr .redesign-fee-table {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 0 !important;
+  }
+  .print-page .bill .redesign-fee-table tbody tr.item-row > td {
+    padding-top: .25mm !important;
+    padding-bottom: .25mm !important;
+    padding-block: .25mm !important;
+  }
+  .print-page .bill .redesign-fee-table tbody tr.flex-space {
+    height: 100% !important;
+  }
+  .print-page .bill .redesign-fee-table tbody tr.flex-space > td {
+    height: 100% !important;
+  }
+}
+
+.bill .redesign-student-info {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, .85fr) !important;
+  column-gap: 4mm !important;
+  row-gap: 0 !important;
+  align-items: stretch !important;
+  padding: 1.8mm 2.2mm !important;
+}
+.bill .redesign-student-info .student-info-column {
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 1.2mm !important;
+  min-width: 0 !important;
+}
+.bill .redesign-student-info .student-info-field {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  gap: .35mm !important;
+  min-width: 0 !important;
+  line-height: 1.12 !important;
+}
+.bill .redesign-student-info .student-info-field .info-label {
+  display: block !important;
+  font-size: 5.8pt !important;
+  line-height: 1 !important;
+  font-weight: 600 !important;
+  color: #526071 !important;
+}
+.bill .redesign-student-info .student-info-field .student-info-value {
+  display: block !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  border: 0 !important;
+  overflow-wrap: anywhere !important;
+  font-size: 8.2pt !important;
+  line-height: 1.12 !important;
+  font-weight: 700 !important;
+  color: #182536 !important;
+}
+.bill .redesign-student-info .student-info-primary .student-info-field:first-child .student-info-value {
+  font-size: 9pt !important;
+  font-weight: 800 !important;
+}
+.bill .redesign-bill-label .redesign-bill-date {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: .35mm !important;
+  white-space: nowrap !important;
+  font-size: 5.5pt !important;
+  line-height: 1.05 !important;
+}
+.bill .redesign-bill-label .redesign-bill-date span {
+  font-size: 5.2pt !important;
+  color: #667085 !important;
+  font-weight: 600 !important;
+}
+.bill .redesign-bill-label .redesign-bill-date b {
+  font-size: 6.2pt !important;
+  color: #475467 !important;
+  font-weight: 700 !important;
+}
+
+.bill .redesign-fee-table tfoot .summary-row td {
+  padding: .65mm 1.2mm !important;
+  background: #fff !important;
+  color: #253142 !important;
+  font-size: 7.5pt !important;
+  line-height: 1.1 !important;
+  font-weight: 600 !important;
+}
+.bill .redesign-fee-table tfoot .summary-row td:first-child {
+  text-align: right !important;
+  padding-right: 2mm !important;
+}
+.bill .redesign-fee-table tfoot .summary-row td.amount {
+  text-align: right !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+.bill .redesign-fee-table tfoot .deduction-row td { color: #475467 !important; }
+.bill .redesign-fee-table tfoot .net-payable-row td {
+  padding-top: 1.5mm !important;
+  padding-bottom: 1.5mm !important;
+  background: #f0f2f5 !important;
+  font-size: 8.8pt !important;
+  line-height: 1.12 !important;
+  font-weight: 800 !important;
+}
+.bill .redesign-fee-table tfoot .net-payable-row td[colspan="2"] { text-align: center !important; }
+.bill .redesign-fee-table tfoot .net-payable-row td.amount { font-size: 9.2pt !important; text-align: right !important; }
+
+/* Static labels use a restrained semantic palette; all data values stay black and bold. */
+  .bill {
+    --bill-label-blue: #1d4ed8;
+    --bill-label-teal: #0f766e;
+    --bill-label-violet: #6d28d9;
+    --bill-label-slate: #475569;
+    --bill-value: #000000;
+  }
+  .bill .dynamic-value,
+  .bill .school-name,
+  .bill .school-place,
+  .bill .school-contact,
+  .bill .redesign-bill-date b,
+  .bill .student-info-value,
+  .bill .redesign-fee-table tbody td.num,
+  .bill .redesign-fee-table tbody td.amount,
+  .bill .redesign-fee-table tfoot td.amount {
+    color: var(--bill-value) !important;
+    font-weight: 800 !important;
+  }
+  /* School identity values are user-configured data, not decorative labels. */
+  .bill .redesign-school-head .school-name { color: var(--bill-value) !important; font-weight: 900 !important; }
+  .bill .redesign-school-head .school-place,
+  .bill .redesign-school-head .school-contact { color: var(--bill-value) !important; font-weight: 800 !important; }
+
+  /* Bill heading and date labels */
+  .bill .redesign-bill-label > strong { color: #ffffff !important; background: #1e3a8a !important; border-color: #1e3a8a !important; }
+  .bill .redesign-bill-label > span { color: var(--bill-label-violet) !important; font-weight: 700 !important; }
+  .bill .redesign-bill-date > span { color: var(--bill-label-blue) !important; font-weight: 700 !important; }
+  .bill .redesign-period-row { color: var(--bill-value) !important; }
+  .bill .redesign-period-row .due-date-label { color: var(--bill-label-teal) !important; }
+  .bill .redesign-period-row .bill-date-label { color: var(--bill-label-blue) !important; }
+  .bill .redesign-period-row .dynamic-value { color: var(--bill-value) !important; font-weight: 800 !important; }
+
+  /* Student detail labels */
+  .bill .redesign-student-info .info-label { color: var(--bill-label-blue) !important; font-weight: 700 !important; }
+  .bill .redesign-student-info .student-info-secondary .info-label { color: var(--bill-label-teal) !important; }
+  .bill .redesign-student-info .student-info-value { color: var(--bill-value) !important; font-weight: 800 !important; }
+
+  /* Fee table: headings and descriptions are labels; amounts and sequence values are data. */
+  .bill .redesign-fee-table thead th { color: #1e40af !important; font-weight: 800 !important; }
+  .bill .redesign-fee-table tbody td.particular { color: #0f766e !important; font-weight: 650 !important; }
+  .bill .redesign-fee-table tbody td.num,
+  .bill .redesign-fee-table tbody td.amount { color: var(--bill-value) !important; font-weight: 800 !important; }
+  .bill .redesign-fee-table tfoot td:not(.amount) { color: var(--bill-label-violet) !important; font-weight: 800 !important; }
+  .bill .redesign-fee-table tfoot td.amount { color: var(--bill-value) !important; font-weight: 900 !important; }
+
+  /* Payment, amount-in-words and footer labels */
+  .bill .redesign-amount-words > b,
+  .bill .bill-bottom-left .pay-line-label,
+  .bill .upi-payment-label .static-label { color: var(--bill-label-teal) !important; font-weight: 700 !important; }
+  .bill .redesign-amount-words > .dynamic-value,
+  .bill .upi-payment-label .dynamic-value { color: var(--bill-value) !important; font-weight: 800 !important; }
+  .bill .bill-footer-main > span:first-child,
+  .bill .bill-footer-main .signature { color: var(--bill-label-slate) !important; font-weight: 700 !important; }
+
+  @media print {
+    .print-page .bill .dynamic-value,
+    .print-page .bill .school-name,
+    .print-page .bill .school-place,
+    .print-page .bill .school-contact,
+    .print-page .bill .student-info-value,
+    .print-page .bill .redesign-fee-table tbody td.num,
+    .print-page .bill .redesign-fee-table tbody td.amount,
+    .print-page .bill .redesign-fee-table tfoot td.amount {
+      color: #000000 !important;
+      font-weight: 900 !important;
+    }
+    .print-page .bill .redesign-fee-table tbody td.particular { color: #0f766e !important; }
+    .print-page .bill .redesign-fee-table tfoot td:not(.amount) { color: #6d28d9 !important; }
+  }
+
+/* Static copy is one slate color in normal weight; data values are black and bold.
+     The existing school/bill masthead design is intentionally preserved. */
+  .bill { --bill-static-text: var(--bill-static-text-setting, #526174); --bill-dynamic-text: #000000; }
+
+  .bill .redesign-period-row .static-label,
+  .bill .redesign-student-info .info-label,
+  .bill .redesign-fee-table thead th,
+  .bill .redesign-fee-table tbody td.particular,
+  .bill .redesign-fee-table tfoot td:not(.amount),
+  .bill .redesign-amount-words > b.static-label,
+  .bill .bill-bottom-left .pay-line-label,
+  .bill .bill-footer-main > span:first-child,
+  .bill .bill-footer-main .signature,
+  .bill .upi-payment-label .static-label {
+    color: var(--bill-static-text) !important;
+    font-weight: 400 !important;
+  }
+
+  .bill .dynamic-value,
+  .bill .redesign-period-row .dynamic-value,
+  .bill .redesign-student-info .student-info-value,
+  .bill .redesign-fee-table tbody td.num,
+  .bill .redesign-fee-table tbody td.amount,
+  .bill .redesign-fee-table tfoot td.amount {
+    color: var(--bill-dynamic-text) !important;
+    font-weight: 700 !important;
+  }
+
+  /* Header/masthead styles are intentionally not overridden. */
+  @media print {
+    .print-page .bill .redesign-period-row .static-label,
+    .print-page .bill .redesign-student-info .info-label,
+    .print-page .bill .redesign-fee-table thead th,
+    .print-page .bill .redesign-fee-table tbody td.particular,
+    .print-page .bill .redesign-fee-table tfoot td:not(.amount),
+    .print-page .bill .redesign-amount-words > b.static-label,
+    .print-page .bill .bill-bottom-left .pay-line-label,
+    .print-page .bill .bill-footer-main > span:first-child,
+    .print-page .bill .bill-footer-main .signature,
+    .print-page .bill .upi-payment-label .static-label {
+      color: var(--bill-static-text, #526174) !important; font-weight: 400 !important;
+    }
+    .print-page .bill .dynamic-value,
+    .print-page .bill .redesign-period-row .dynamic-value,
+    .print-page .bill .redesign-student-info .student-info-value,
+    .print-page .bill .redesign-fee-table tbody td.num,
+    .print-page .bill .redesign-fee-table tbody td.amount,
+    .print-page .bill .redesign-fee-table tfoot td.amount {
+      color: #000000 !important; font-weight: 700 !important;
+    }
+  }
+
+.static-text-color-field { grid-column: 1 / -1; }
+  .static-text-color-control { display:flex; align-items:center; gap:10px; min-height:38px; }
+  .static-text-color-control input[type="color"] { width:48px; height:36px; padding:3px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; }
+  .static-text-color-control output { color:#344054; font:600 12px/1.2 ui-monospace,monospace; }
+
+/* User-selected colour is for static labels/copy only. */
+  .bill .redesign-period-row .static-label,
+  .bill .redesign-student-info .info-label,
+  .bill .redesign-bill-date > span,
+  .bill .redesign-fee-table thead th,
+  .bill .redesign-fee-table tbody td.particular,
+  .bill .redesign-fee-table tfoot td:not(.amount),
+  .bill .redesign-amount-words > b.static-label,
+  .bill .bill-bottom-left .pay-line-label,
+  .bill .bill-footer-main > span:first-child,
+  .bill .bill-footer-main .signature,
+  .bill .upi-payment-label .static-label {
+    color: var(--bill-static-text-setting, #526174) !important;
+    font-weight: 400 !important;
+  }
+  /* Serial numbers are generated sequence markers, so they follow static styling. */
+  .bill .redesign-fee-table tbody td.num {
+    color: var(--bill-static-text-setting, #526174) !important;
+    font-weight: 400 !important;
+  }
+  /* Imported/generated data values stay black and bold. */
+  .bill .redesign-period-row .dynamic-value,
+  .bill .redesign-bill-date > b.dynamic-value,
+  .bill .redesign-student-info .student-info-value,
+  .bill .redesign-fee-table tbody td.amount,
+  .bill .redesign-fee-table tfoot td.amount {
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+  @media print {
+    .print-page .bill .redesign-period-row .static-label,
+    .print-page .bill .redesign-student-info .info-label,
+    .print-page .bill .redesign-bill-date > span,
+    .print-page .bill .redesign-fee-table thead th,
+    .print-page .bill .redesign-fee-table tbody td.particular,
+    .print-page .bill .redesign-fee-table tfoot td:not(.amount),
+    .print-page .bill .redesign-amount-words > b.static-label,
+    .print-page .bill .bill-bottom-left .pay-line-label,
+    .print-page .bill .bill-footer-main > span:first-child,
+    .print-page .bill .bill-footer-main .signature,
+    .print-page .bill .upi-payment-label .static-label,
+    .print-page .bill .redesign-fee-table tbody td.num {
+      color: var(--bill-static-text-setting, #526174) !important;
+      font-weight: 400 !important;
+    }
+    .print-page .bill .redesign-period-row .dynamic-value,
+    .print-page .bill .redesign-bill-date > b.dynamic-value,
+    .print-page .bill .redesign-student-info .student-info-value,
+    .print-page .bill .redesign-fee-table tbody td.amount,
+    .print-page .bill .redesign-fee-table tfoot td.amount {
+      color: #000000 !important;
+      font-weight: 700 !important;
+    }
+  }
+
+/* Selected colour applies to the static student and date labels only. */
+  .bill .redesign-student-info .student-info-field .info-label,
+  .bill .redesign-bill-label .redesign-bill-date > span,
+  .bill .redesign-period-row > span > b.static-label {
+    color: var(--bill-static-text-setting, #526174) !important;
+    font-weight: 400 !important;
+  }
+
+  /* The table column headings and summary labels at the bottom stay bold. */
+  .bill .redesign-fee-table > thead > tr > th,
+  .bill .redesign-fee-table > tfoot > tr > td:not(.amount) {
+    color: var(--bill-static-text-setting, #526174) !important;
+    font-weight: 700 !important;
+  }
+
+  /* Keep fee descriptions and serial sequence markers normal-weight. */
+  .bill .redesign-fee-table > tbody > tr:not(.flex-space) > td.particular,
+  .bill .redesign-fee-table > tbody > tr:not(.flex-space) > td.num {
+    color: var(--bill-static-text-setting, #526174) !important;
+    font-weight: 400 !important;
+  }
+
+  /* Dynamic student/date/amount values remain black and bold. */
+  .bill .redesign-student-info .student-info-field .student-info-value,
+  .bill .redesign-bill-label .redesign-bill-date > b.dynamic-value,
+  .bill .redesign-period-row .dynamic-value,
+  .bill .redesign-fee-table > tbody > tr > td.amount,
+  .bill .redesign-fee-table > tfoot > tr > td.amount {
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  @media print {
+    .print-page .bill .redesign-student-info .student-info-field .info-label,
+    .print-page .bill .redesign-bill-label .redesign-bill-date > span,
+    .print-page .bill .redesign-period-row > span > b.static-label {
+      color: var(--bill-static-text-setting, #526174) !important;
+      font-weight: 400 !important;
+    }
+    .print-page .bill .redesign-fee-table > thead > tr > th,
+    .print-page .bill .redesign-fee-table > tfoot > tr > td:not(.amount) {
+      color: var(--bill-static-text-setting, #526174) !important;
+      font-weight: 700 !important;
+    }
+    .print-page .bill .redesign-fee-table > tbody > tr:not(.flex-space) > td.particular,
+    .print-page .bill .redesign-fee-table > tbody > tr:not(.flex-space) > td.num {
+      color: var(--bill-static-text-setting, #526174) !important;
+      font-weight: 400 !important;
+    }
+    .print-page .bill .redesign-student-info .student-info-field .student-info-value,
+    .print-page .bill .redesign-bill-label .redesign-bill-date > b.dynamic-value,
+    .print-page .bill .redesign-period-row .dynamic-value,
+    .print-page .bill .redesign-fee-table > tbody > tr > td.amount,
+    .print-page .bill .redesign-fee-table > tfoot > tr > td.amount {
+      color: #000000 !important;
+      font-weight: 700 !important;
+    }
+  }
+
+/* Full-width institutional letterhead: logo + centered school identity only. */
+  .bill .redesign-school-head {
+    display:grid !important;
+    grid-template-columns:20mm minmax(0,1fr) !important;
+    align-items:center !important;
+    gap:2.2mm !important;
+    min-height:23mm !important;
+    padding:1.2mm 1mm .8mm !important;
+    border-bottom:0 !important;
+  }
+  .bill .redesign-logo-wrap {
+    width:19mm !important;
+    height:19mm !important;
+    justify-self:center !important;
+  }
+  .bill .redesign-logo-wrap .logo {
+    width:18mm !important;
+    height:18mm !important;
+    object-fit:contain !important;
+  }
+  .bill .redesign-school-head .school-identity {
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    min-width:0 !important;
+    align-items:center !important;
+    text-align:center !important;
+    gap:.85mm !important;
+  }
+  .bill .redesign-school-head .school-name {
+    width:100% !important;
+    text-align:center !important;
+    font-size:13.2pt !important;
+    line-height:1.08 !important;
+    font-weight:900 !important;
+  }
+  .bill .redesign-school-head .school-place {
+    width:100% !important;
+    text-align:center !important;
+    font-size:8.5pt !important;
+    line-height:1.08 !important;
+    font-weight:800 !important;
+  }
+  .bill .redesign-school-head .school-contact {
+    width:100% !important;
+    justify-content:center !important;
+    flex-wrap:wrap !important;
+    gap:1mm 3mm !important;
+    font-size:6.3pt !important;
+    line-height:1.1 !important;
+    font-weight:700 !important;
+  }
+
+  /* Document title is separate from the school's letterhead. */
+  .bill .redesign-document-heading {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:.55mm !important;
+    padding:1.3mm 0 .8mm !important;
+    text-align:center !important;
+  }
+  .bill .redesign-document-title {
+    display:inline-block !important;
+    padding:1mm 4mm !important;
+    color:#fff !important;
+    background:#1e3a8a !important;
+    font-size:8.5pt !important;
+    line-height:1.1 !important;
+    font-weight:900 !important;
+    letter-spacing:.35px !important;
+  }
+  .bill .redesign-copy-designation {
+    color:var(--bill-static-text-setting,#526174) !important;
+    font-size:6.4pt !important;
+    line-height:1.05 !important;
+    font-weight:600 !important;
+  }
+
+  /* Billing metadata: date left, month centered, due date right. */
+  .bill .redesign-period-row {
+    display:grid !important;
+    grid-template-columns:1fr 1fr 1fr !important;
+    align-items:center !important;
+    gap:1mm !important;
+    padding:1.2mm 1.5mm !important;
+  }
+  .bill .redesign-period-row > span:nth-child(1) { text-align:left !important; }
+  .bill .redesign-period-row > span:nth-child(2) { text-align:center !important; }
+  .bill .redesign-period-row > span:nth-child(3) { text-align:right !important; }
+  .bill .redesign-period-row .bill-month-label { color:var(--bill-static-text-setting,#526174) !important; }
+  .bill .redesign-period-row .dynamic-value { color:#000 !important; font-weight:800 !important; }
+
+  #copyDesignationTextField { margin-top:2px; }
+  #copyDesignationTextField input { width:100%; box-sizing:border-box; }
+
+  @media (max-width:480px) {
+    .bill .redesign-school-head { grid-template-columns:17mm minmax(0,1fr) !important; gap:1.5mm !important; }
+    .bill .redesign-logo-wrap { width:16mm !important; height:16mm !important; }
+    .bill .redesign-logo-wrap .logo { width:15mm !important; height:15mm !important; }
+    .bill .redesign-school-head .school-name { font-size:11pt !important; }
+    .bill .redesign-school-head .school-place { font-size:7pt !important; }
+    .bill .redesign-school-head .school-contact { font-size:5.2pt !important; }
+    .bill .redesign-period-row { font-size:5.7pt !important; }
+  }
+  @media print {
+    .print-page .bill .redesign-school-head {
+      grid-template-columns:20mm minmax(0,1fr) !important;
+      min-height:23mm !important;
+    }
+    .print-page .bill .redesign-document-heading { display:flex !important; }
+    .print-page .bill .redesign-period-row { grid-template-columns:1fr 1fr 1fr !important; }
+  }
+
+/* DEMAND BILL sits at the top-right within the school letterhead. */
+  .bill .redesign-school-head .redesign-top-document-title {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    box-sizing:border-box !important;
+    padding:0 0 .8mm !important;
+    margin:0 !important;
+    text-align:center !important;
+  }
+  .bill .redesign-school-head .redesign-top-document-title strong {
+    display:inline-block !important;
+    padding:.8mm 3.2mm !important;
+    background:#1e3a8a !important;
+    border:0 !important;
+    border-radius:2mm !important;
+    color:#fff !important;
+    font-size:8.5pt !important;
+    line-height:1.1 !important;
+    font-weight:900 !important;
+    letter-spacing:.4px !important;
+  }
+  .bill .redesign-document-heading {
+    padding:.5mm 0 .8mm !important;
+  }
+  /* Keep the billing dates directly against the horizontal divider. */
+  .bill .redesign-school-head + .redesign-header-divider,
+  .bill .redesign-header-divider + .redesign-bill-info,
+  .bill .redesign-header-divider + .redesign-billing-info,
+  .bill .redesign-header-divider + .bill-info-row {
+    margin-top:0 !important;
+    padding-top:0 !important;
+  }
+  .bill .redesign-header-divider {
+    margin-bottom:0 !important;
+  }
+  .bill .redesign-header-divider + .bill-dates,
+  .bill .redesign-header-divider + .bill-dates-heading {
+    margin-top:0 !important;
+    padding-top:0 !important;
+  }
+  @media print {
+    .print-page .bill .redesign-school-head .redesign-top-document-title {
+      display:flex !important;
+      page-break-after:avoid !important;
+    }
+  }
+
+  /* V98: remove the masthead divider and frame the billing date row. */
+  .bill .redesign-school-head {
+    border-bottom:0 !important;
+  }
+  .bill .redesign-period-row {
+    border:.3mm solid #c8ced6 !important;
+    border-radius:.5mm !important;
+  }
+
+  /* V97: balance the masthead-to-billing-dates spacing. */
+  .bill .redesign-school-head {
+    padding-bottom:.55mm !important;
+  }
+  /* The optional copy-designation wrapper is empty when the feature is off.
+     Collapse it so it does not create an unnecessary blank band. */
+  .bill .redesign-document-heading:not(:has(.redesign-copy-designation)) {
+    display:none !important;
+    margin:0 !important;
+    padding:0 !important;
+    min-height:0 !important;
+  }
+  .bill .redesign-document-heading:has(.redesign-copy-designation) {
+    padding:.65mm 0 .45mm !important;
+    margin:0 !important;
+  }
+
+/* Restore V65's school-name sizing while retaining the V98 bill design. */
+  .bill .redesign-school-head {
+    grid-template-columns: 19mm minmax(0, 1fr) !important;
+    min-width: 0 !important;
+  }
+  .bill .redesign-school-head .school-identity {
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+  .bill .redesign-school-head .school-name {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: .35mm 0 0 !important;
+    overflow: hidden !important;
+    color: var(--red, #d51f1a) !important;
+    font-family: "DemandHeading", "DemandSans", sans-serif !important;
+    font-size: 15.5pt !important;
+    line-height: 1.02 !important;
+    font-weight: 900 !important;
+    letter-spacing: -.15px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  @media print {
+    .print-page .bill .redesign-school-head {
+      grid-template-columns: 19mm minmax(0, 1fr) !important;
+    }
+    .print-page .bill .redesign-school-head .school-name {
+      color: var(--red, #d51f1a) !important;
+      font-size: 15.5pt !important;
+      white-space: nowrap !important;
+    }
+  }
+
+  /* Date hierarchy update: keep Bill Month and Due Date in the top metadata row;
+     move Bill Date into the payment area while retaining THANKS in the footer. */
+  .bill .redesign-period-row {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    align-items:center !important;
+    gap:2mm !important;
+    padding:1.5mm 2mm !important;
+    font-size:9pt !important;
+    line-height:1.2 !important;
+    white-space:nowrap !important;
+  }
+  .bill .redesign-period-row > span:nth-child(1) { text-align:left !important; }
+  .bill .redesign-period-row > span:nth-child(2) { text-align:right !important; }
+  .bill .redesign-period-row b,
+  .bill .redesign-period-row .dynamic-value {
+    font-size:9pt !important;
+    font-weight:800 !important;
+  }
+  .bill .bill-payment-details {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    gap:1mm !important;
+    min-width:0 !important;
+  }
+  .bill .bill-date-footer {
+    display:block !important;
+    width:100% !important;
+    font-size:8pt !important;
+    line-height:1.15 !important;
+    color:var(--bill-value,#263445) !important;
+    font-weight:600 !important;
+    text-align:left !important;
+  }
+  .bill .bill-date-footer b,
+  .bill .bill-date-footer strong {
+    font-size:8pt !important;
+    font-weight:800 !important;
+  }
+
+
+  /* Final billing metadata and payment deadline layout. */
+  .bill .redesign-period-row {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    align-items:center !important;
+    gap:2mm !important;
+    padding:1.5mm 2mm !important;
+    font-size:8.5pt !important;
+    line-height:1.2 !important;
+    white-space:nowrap !important;
+  }
+  .bill .redesign-period-row > span:nth-child(1) { text-align:left !important; }
+  .bill .redesign-period-row > span:nth-child(2) { text-align:right !important; }
+  .bill .redesign-period-row b,
+  .bill .redesign-period-row .dynamic-value {
+    font-size:8.5pt !important;
+    font-weight:800 !important;
+  }
+  .bill .bill-payment-details {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    justify-content:flex-start !important;
+    gap:1mm !important;
+    min-width:0 !important;
+  }
+  .bill .payment-deadline {
+    display:block !important;
+    width:100% !important;
+    color:var(--bill-value,#263445) !important;
+    font-size:9pt !important;
+    line-height:1.2 !important;
+    font-weight:800 !important;
+    text-align:left !important;
+  }
+  .bill .payment-deadline b,
+  .bill .payment-deadline strong {
+    font-size:9pt !important;
+    font-weight:800 !important;
+  }
+  .bill .bill-payment-details .pay-line {
+    font-size:8pt !important;
+    line-height:1.2 !important;
+  }
+  .bill .bill-payment-details .pay-line-label {
+    display:block !important;
+    white-space:normal !important;
+  }
+
+
+  /* Final A4 typography balance: compact item rows, readable student details,
+     and clear emphasis for totals and payment deadline. */
+  .bill .redesign-fee-table,
+  .bill .redesign-fee-table tbody td,
+  .bill .redesign-fee-table tbody td.particular,
+  .bill .redesign-fee-table tbody td.num,
+  .bill .redesign-fee-table tbody td.amount {
+    font-size:8pt !important;
+    line-height:1.14 !important;
+  }
+  .bill .redesign-fee-table thead th {
+    font-size:8.5pt !important;
+    line-height:1.12 !important;
+  }
+  .bill .redesign-fee-table tfoot td {
+    font-size:9.5pt !important;
+    line-height:1.15 !important;
+  }
+  .bill .redesign-fee-table tfoot td.amount {
+    font-size:9.5pt !important;
+    font-weight:800 !important;
+  }
+  .bill .redesign-student-info .student-info-field .info-label {
+    font-size:7pt !important;
+    line-height:1.1 !important;
+  }
+  .bill .redesign-student-info .student-info-field .student-info-value,
+  .bill .redesign-student-info .student-info-value {
+    font-size:8pt !important;
+    line-height:1.12 !important;
+  }
+  .bill .bill-payment-details .pay-line,
+  .bill .bill-payment-details .pay-line-label {
+    font-size:7.5pt !important;
+    line-height:1.18 !important;
+  }
+  @media print {
+    .print-page .bill .redesign-fee-table,
+    .print-page .bill .redesign-fee-table tbody td,
+    .print-page .bill .redesign-fee-table tbody td.particular,
+    .print-page .bill .redesign-fee-table tbody td.num,
+    .print-page .bill .redesign-fee-table tbody td.amount {
+      font-size:8pt !important;
+      line-height:1.14 !important;
+    }
+    .print-page .bill .redesign-fee-table thead th {
+      font-size:8.5pt !important;
+    }
+    .print-page .bill .redesign-fee-table tfoot td,
+    .print-page .bill .redesign-fee-table tfoot td.amount {
+      font-size:9.5pt !important;
+    }
+    .print-page .bill .redesign-student-info .student-info-field .info-label {
+      font-size:7pt !important;
+    }
+    .print-page .bill .redesign-student-info .student-info-field .student-info-value,
+    .print-page .bill .redesign-student-info .student-info-value {
+      font-size:8pt !important;
+    }
+    .print-page .bill .bill-payment-details .pay-line,
+    .print-page .bill .bill-payment-details .pay-line-label {
+      font-size:7.5pt !important;
+    }
+  }
+
+
+  /* Single-line payment instruction with emphasis on the actual due date. */
+  .bill .bill-payment-details .payment-deadline {
+    display:block !important;
+    width:100% !important;
+    color:var(--bill-value,#263445) !important;
+    font-size:8pt !important;
+    line-height:1.2 !important;
+    font-weight:500 !important;
+    text-align:left !important;
+  }
+  .bill .bill-payment-details .payment-deadline strong {
+    color:#c62828 !important;
+    font-size:9pt !important;
+    font-weight:800 !important;
+    white-space:nowrap !important;
+  }
+  @media print {
+    .print-page .bill .bill-payment-details .payment-deadline {
+      font-size:8pt !important;
+      line-height:1.2 !important;
+    }
+    .print-page .bill .bill-payment-details .payment-deadline strong {
+      color:#c62828 !important;
+      font-size:9pt !important;
+      font-weight:800 !important;
+    }
+  }
+
+/* Balance the complete school identity against the logo without shrinking type. */
+  .bill .redesign-school-head {
+    display:grid !important;
+    grid-template-columns:19mm minmax(0,1fr) !important;
+    align-items:center !important;
+    min-height:20mm !important;
+    padding:0 0 .55mm !important;
+    gap:1.2mm !important;
+  }
+  .bill .redesign-logo-wrap {
+    width:19mm !important;
+    height:19mm !important;
+    display:grid !important;
+    place-items:center !important;
+    align-self:center !important;
+  }
+  .bill .redesign-logo-wrap .logo {
+    width:18mm !important;
+    height:18mm !important;
+    object-fit:contain !important;
+  }
+  .bill .redesign-school-head .school-identity {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    align-self:center !important;
+    min-width:0 !important;
+    width:100% !important;
+    gap:.18mm !important;
+    text-align:center !important;
+  }
+  /* Retain DEMAND BILL font size; remove its pill background to save height. */
+  .bill .redesign-school-head .redesign-top-document-title {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:0 !important;
+    line-height:1.1 !important;
+  }
+  .bill .redesign-school-head .redesign-top-document-title strong {
+    display:inline-block !important;
+    padding:0 !important;
+    margin:0 !important;
+    background:transparent !important;
+    border:0 !important;
+    border-radius:0 !important;
+    color:#1e3a8a !important;
+    font-size:8.5pt !important;
+    line-height:1.1 !important;
+    font-weight:900 !important;
+    letter-spacing:.4px !important;
+  }
+  .bill .redesign-school-head .school-name {
+    margin:0 !important;
+    line-height:1.02 !important;
+  }
+  .bill .redesign-school-head .school-place {
+    margin:0 !important;
+    line-height:1.05 !important;
+  }
+  .bill .redesign-school-head .school-contact {
+    margin:0 !important;
+    line-height:1.05 !important;
+    gap:4mm !important;
+  }
+  @media print {
+    .print-page .bill .redesign-school-head {
+      grid-template-columns:19mm minmax(0,1fr) !important;
+      align-items:center !important;
+      min-height:20mm !important;
+    }
+    .print-page .bill .redesign-logo-wrap {
+      width:19mm !important;
+      height:19mm !important;
+    }
+    .print-page .bill .redesign-logo-wrap .logo {
+      width:18mm !important;
+      height:18mm !important;
+    }
+    .print-page .bill .redesign-school-head .school-identity {
+      align-self:center !important;
+      justify-content:center !important;
+      gap:.18mm !important;
+    }
+    .print-page .bill .redesign-school-head .redesign-top-document-title strong {
+      padding:0 !important;
+      background:transparent !important;
+      color:#1e3a8a !important;
+      font-size:8.5pt !important;
+    }
+  }
+
+/* Compact layout: names share row one; class/section and roll share row two. */
+  .bill .redesign-student-info.student-info-compact {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    grid-template-rows:auto auto !important;
+    column-gap:4mm !important;
+    row-gap:1.2mm !important;
+    align-items:stretch !important;
+  }
+  .bill .redesign-student-info.student-info-compact .student-info-column {
+    display:contents !important;
+  }
+  .bill .redesign-student-info.student-info-compact .student-info-field {
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+  .bill .redesign-student-info.student-info-compact .student-info-field .student-info-value {
+    max-width:100% !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+  }
+  @media print {
+    .print-page .bill .redesign-student-info.student-info-compact {
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+      grid-template-rows:auto auto !important;
+      column-gap:4mm !important;
+      row-gap:1.2mm !important;
+    }
+    .print-page .bill .redesign-student-info.student-info-compact .student-info-column {
+      display:contents !important;
+    }
+  }
+
+.bill .upi-payment { box-sizing: border-box !important; min-width: 0 !important; max-width: 26mm !important; }
+  .bill .upi-payment-code { box-sizing: border-box !important; max-width: 26mm !important; overflow: hidden !important; }
+  .bill .upi-payment-code img, .bill .upi-payment-code canvas { max-width: 100% !important; }
+  .bill .bill-bottom-area.has-upi-qr { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; overflow: hidden !important; }
+  .bill .bill-bottom-left { min-width: 0 !important; }
+  @media print { .print-page .bill .upi-payment { max-width: 26mm !important; } }
+
+/* One exact fill for the column header and every totals/footer cell. */
+  .bill .redesign-fee-table > thead > tr > th,
+  .bill .redesign-fee-table > tfoot > tr > td,
+  .bill .redesign-fee-table > tfoot > tr.summary-row > td,
+  .bill .redesign-fee-table > tfoot > tr.net-payable-row > td,
+  .print-page .bill .redesign-fee-table > thead > tr > th,
+  .print-page .bill .redesign-fee-table > tfoot > tr > td,
+  .print-page .bill .redesign-fee-table > tfoot > tr.summary-row > td,
+  .print-page .bill .redesign-fee-table > tfoot > tr.net-payable-row > td {
+    background: rgba(234, 236, 241, 0.7) !important;
+    background-color: rgba(234, 236, 241, 0.7) !important;
+    background-image: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .bill .redesign-fee-table > thead,
+  .bill .redesign-fee-table > tfoot,
+  .print-page .bill .redesign-fee-table > thead,
+  .print-page .bill .redesign-fee-table > tfoot {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  /* QR settings: nested mode panels need their own responsive field layout. */
+  .preview-settings-content > #upiGeneratedSettings,
+  .preview-settings-content > #upiCustomSettings {
+    display:grid; grid-column:1 / -1; grid-template-columns:minmax(0,1fr);
+    align-content:start; align-items:start; gap:10px; width:100%; min-width:0;
+    max-width:100%; box-sizing:border-box;
+  }
+  .preview-settings-content > #upiGeneratedSettings[hidden],
+  .preview-settings-content > #upiCustomSettings[hidden] { display:none !important; }
+  #upiGeneratedSettings > .field, #upiCustomSettings > .field {
+    display:grid; grid-template-columns:minmax(0,1fr); align-content:start;
+    gap:5px; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  #upiGeneratedSettings .field > label, #upiCustomSettings .field > label {
+    display:block; width:100%; min-width:0; margin:0; line-height:1.4;
+    overflow-wrap:anywhere;
+  }
+  #upiGeneratedSettings .field input:not([type="checkbox"]),
+  #upiGeneratedSettings .field select, #upiCustomSettings .field input:not([type="checkbox"]),
+  #upiCustomSettings .field select, #upiCustomSettings .field textarea {
+    display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  #upiGeneratedSettings .field.toggle-field { display:flex; flex-direction:row; align-items:flex-start; gap:9px; width:100%; min-width:0; }
+  #upiGeneratedSettings .field.toggle-field label { flex:1 1 auto; min-width:0; line-height:1.4; }
+  #upiGeneratedSettings .settings-subheading { grid-column:1 / -1; width:100%; box-sizing:border-box; margin:4px 0 0; padding:8px 10px; border-radius:7px; background:#f1f5f9; color:#344054; font-size:13px; font-weight:750; line-height:1.3; }
+  #upiGeneratedSettings .settings-note, #upiCustomSettings .settings-note { display:block; width:100%; min-width:0; margin:0; color:#667085; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+  #upiCustomContent { min-height:112px; resize:vertical; padding:10px 11px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#172033; font:inherit; font-size:13px; line-height:1.45; }
+  #upiPayloadMode { min-height:44px; font-weight:650; }
+
+
+
+/* v59: render the school name with the approved Archivo Black SVG treatment. */
+.bill .redesign-school-head .school-name {
+  display:block !important;
+  align-self:stretch !important;
+  width:100% !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+  overflow:visible !important;
+  line-height:0 !important;
+  box-sizing:border-box !important;
+}
+.bill .redesign-school-head .school-name-svg {
+  display:block !important;
+  width:100% !important;
+  height:auto !important;
+  max-width:100% !important;
+  overflow:visible !important;
+}
+.bill .redesign-school-head .school-name-svg-text {
+  font-family:"Archivo Black", Arial, sans-serif !important;
+  font-size:53px !important;
+  font-weight:400 !important;
+}
+.bill .redesign-school-head .school-place,
+.bill .redesign-school-head .school-contact,
+.bill .redesign-school-head .school-contact-item,
+.bill .redesign-school-head .school-contact-item > span {
+  font-family:Arial, sans-serif !important;
+  font-weight:400 !important;
+}
