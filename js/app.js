@@ -409,6 +409,14 @@
       request.onerror = () => reject(request.error);
     });
   }
+  async function deleteMonthlyRecords(month) {
+    const db = await openStudentDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("monthlyRecords", "readwrite");
+      tx.objectStore("monthlyRecords").delete(month);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+  }
   function parseMoney(value) {
     const text = String(value ?? "").replace(/,/g, "").trim();
     if (!text) return 0;
@@ -1864,6 +1872,7 @@
     restoreCurrentMonthRecords();
   });
   $("clearBtn").addEventListener("click", () => {
+    deleteMonthlyRecords($("billingMonth").value).catch(error => console.error("Could not clear saved monthly records:", error));
     records = [];
     importedSourceSheets = [];
     importedSourceFileName = "";
