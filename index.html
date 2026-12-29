@@ -227,11 +227,13 @@
 <div class="section-content preview-settings-content">
 <div class="field toggle-field"><input id="enableUpiQr" type="checkbox"/><label for="enableUpiQr">Show UPI payment QR on bills</label></div>
 <div id="upiCommonSettings">
+<div class="settings-subheading">Common QR data</div>
+<div class="field"><label for="upiImportPayload">Paste decoded QR data</label><textarea autocapitalize="off" id="upiImportPayload" maxlength="3000" placeholder="Paste the complete decoded QR string here" rows="4" spellcheck="false"></textarea><small class="settings-note" id="upiImportStatus" aria-live="polite">Paste once to detect and import available details for either QR mode.</small></div>
 <div class="settings-subheading">Common QR appearance</div>
 <div class="upi-qr-appearance-grid">
 <div class="field"><label for="upiQrSize">Printed QR size</label><select id="upiQrSize"><option value="small">Small · 18 mm</option><option selected="" value="medium">Medium · 22 mm</option><option value="large">Large · 26 mm</option><option value="extra-large">Extra Large · 32 mm</option></select></div>
-<div class="field toggle-field upi-caption-toggle"><input id="upiShowLabel" type="checkbox"/><label for="upiShowLabel">Show caption below QR</label></div>
-<div class="field upi-qr-caption-field"><label for="upiQrLabel">QR caption</label><input id="upiQrLabel" maxlength="32" placeholder="Scan to Pay" type="text" value="Scan to Pay"/></div>
+<div class="field"><label for="upiLabelMode">QR label</label><select id="upiLabelMode"><option value="vpa">Show VPA as label</option><option value="custom">Show custom text</option><option value="none" selected>No label</option><option value="amount" hidden>Show payment amount</option></select></div>
+<div class="field upi-qr-caption-field"><label for="upiQrLabel">Custom label text</label><input id="upiQrLabel" maxlength="32" placeholder="Scan to Pay" type="text" value="Scan to Pay"/></div>
 </div>
 </div>
 <div class="field"><label for="upiPayloadMode">QR mode</label><select id="upiPayloadMode"><option value="generated">Dynamic QR — use existing settings</option><option selected="" value="custom">Single QR Content — same QR on every bill</option></select><small class="settings-note">Dynamic QR uses the existing UPI fields and can change for each student or bill. Single QR Content prints the same manually entered QR content on every bill.</small></div>
@@ -254,9 +256,7 @@
 <div class="field toggle-field"><input id="upiIncludeMonth" type="checkbox"/><label for="upiIncludeMonth">Include billing month in payment note</label></div>
 <small class="settings-note">The amount, payee name and bill reference can be included or omitted from the UPI payment request. Scanning does not confirm that payment was received. Verify the UPI ID with the receiving bank before publishing bills.</small>
 </div>
-<div hidden="" id="upiCustomSettings">
-<div class="field"><label for="upiCustomContent">Single QR Content</label><textarea autocapitalize="off" id="upiCustomContent" maxlength="3000" placeholder="upi://pay?pa=example@bank&amp;pn=School&amp;cu=INR" rows="5" spellcheck="false"></textarea><small class="settings-note">Enter the complete QR content once. This exact same content is used for every bill. It can be a UPI payment URI, URL or plain text; student details, bill amount and other dynamic fields are not appended.</small></div>
-</div></div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
+<div hidden="" id="upiCustomSettings"></div></div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
 <button aria-label="Print / Save PDF" disabled="" id="printBtn" title="Print / Save PDF" type="button">
 <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
 </button>
