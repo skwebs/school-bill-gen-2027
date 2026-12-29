@@ -1702,3 +1702,46 @@ body {
     grid-template-columns:minmax(0,1fr);
   }
 }
+
+
+/* Compact named colour presets for school name styling. */
+#school-section .school-name-colour-field {
+  min-width:0;
+}
+#school-section .school-name-color-presets {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  margin-top:2px;
+}
+#school-section .school-name-color-preset {
+  appearance:none;
+  border:1px solid transparent;
+  border-radius:5px;
+  padding:4px 7px;
+  color:#fff;
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.2;
+  cursor:pointer;
+}
+#school-section .school-name-color-preset[data-school-name-color="#C21807"] { background:#C21807; }
+#school-section .school-name-color-preset[data-school-name-color="#1E3A8A"] { background:#1E3A8A; }
+#school-section .school-name-color-preset[data-school-name-color="#15803D"] { background:#15803D; }
+#school-section .school-name-color-preset[data-school-name-color="#7E22CE"] { background:#7E22CE; }
+#school-section .school-name-color-preset[data-school-name-color="#B45309"] { background:#B45309; }
+#school-section .school-name-color-preset[data-school-name-color="#0F766E"] { background:#0F766E; }
+#school-section .school-name-color-preset[data-school-name-color="#172554"] { background:#172554; }
+#school-section .school-name-color-preset[data-school-name-color="#334155"] { background:#334155; }
+#school-section .school-name-color-preset[data-school-name-color="#000000"] { background:#000000; }
+#school-section .school-name-color-preset[data-school-name-color="#92400E"] { background:#92400E; }
+#school-section .school-name-color-preset.is-selected {
+  outline:2px solid #111827;
+  outline-offset:1px;
+  border-color:#fff;
+}
+#school-section .school-name-color-preset:focus-visible {
+  outline:2px solid #111827;
+  outline-offset:2px;
+}
