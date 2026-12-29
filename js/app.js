@@ -93,7 +93,7 @@
     const option = $("upiLabelMode").querySelector('option[value="amount"]');
     if (option) option.hidden = $("upiPayloadMode").value !== "generated";
     if ($("upiPayloadMode").value !== "generated" && $("upiLabelMode").value === "amount") $("upiLabelMode").value = "vpa";
-    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";
+    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";\n    $("upiQrCaptionField").hidden = $("upiLabelMode").value !== "custom";
   }
 
   function applyImportedUpiPayload() {
@@ -1787,6 +1787,51 @@
   $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
   $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
   $("upiImportPayload").addEventListener("paste", () => setTimeout(applyImportedUpiPayload, 0));
+  $("upiQrImageInput").addEventListener("change", async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!/^image\\/(png|jpeg|webp)$/i.test(file.type)) {
+      $("upiImportStatus").textContent = "Unsupported image. Choose a PNG, JPG or WebP file.";
+      event.target.value = "";
+      return;
+    }
+    if (typeof window.jsQR !== "function") {
+      $("upiImportStatus").textContent = "QR image reader is unavailable. Connect to the internet once, reload the app and try again.";
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("Canvas is unavailable.");
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
+        if (!result || !result.data) {
+          $("upiImportStatus").textContent = "No readable QR code found in this image. Try a clearer, uncropped image.";
+          return;
+        }
+        $("upiImportPayload").value = result.data;
+        applyImportedUpiPayload();
+        $("upiImportStatus").textContent = "QR image decoded. " + ( /^upi:\\/\\/pay(?:\\?|$)/i.test(result.data) ? "UPI details imported." : "Decoded content loaded into the manual field.");
+      } catch (error) {
+        $("upiImportStatus").textContent = "Could not read this image. Try another image file.";
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+        event.target.value = "";
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      event.target.value = "";
+      $("upiImportStatus").textContent = "The selected image could not be opened.";
+    };
+    image.src = objectUrl;
+  });
   $("copyUpiGeneratedPayloadBtn").addEventListener("click", async () => {
     const value = $("upiGeneratedPayloadText").textContent;
     if (!value || value.startsWith("No QR")) return;
