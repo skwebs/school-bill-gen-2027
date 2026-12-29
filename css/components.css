@@ -1662,3 +1662,10 @@ body {
   #upi-qr-section .upi-generated-payload-card { grid-template-columns:minmax(0,1fr); }
   #upi-qr-section #copyUpiGeneratedPayloadBtn { width:100%; }
 }
+
+
+/* Ensure conditional UPI fields honour the hidden attribute despite .field display rules. */
+#upi-qr-section .field[hidden],
+#upi-qr-section [hidden] {
+  display: none !important;
+}
