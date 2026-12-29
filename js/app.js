@@ -94,6 +94,7 @@
     if (option) option.hidden = $("upiPayloadMode").value !== "generated";
     if ($("upiPayloadMode").value !== "generated" && $("upiLabelMode").value === "amount") $("upiLabelMode").value = "vpa";
     $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";
+    $("upiQrCaptionField").hidden = $("upiLabelMode").value !== "custom";
   }
 
   function applyImportedUpiPayload() {
@@ -888,7 +889,7 @@
         : sourceRecords.length && skippedZeroCount
           ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
           : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.";
-      $("upiGeneratedPayloadText").textContent = "No QR payload is currently generated.";
+      $("upiGeneratedPayloadText").value = "No QR payload is currently generated.";
       $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
       $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedZeroCount ? `${skippedZeroCount} zero-amount bill(s) skipped · ` : ""}No printable bills remain.`;
@@ -915,7 +916,7 @@
     $("clearBtn").disabled = records.length === 0;
     const payloadStudent = displayRecords[0];
     const payload = buildUpiPaymentUri(payloadStudent, getStudentBillTotal(payloadStudent));
-    $("upiGeneratedPayloadText").textContent = payload || "No QR payload is currently generated.";
+    $("upiGeneratedPayloadText").value = payload || "No QR payload is currently generated.";
     $("upiGeneratedPayloadStudent").textContent = payload ? "Payload preview for " + (payloadStudent.name || "Student") + " · Class " + (payloadStudent.className || "-") + " · Roll " + (payloadStudent.roll || "-") : "Enable UPI QR and configure a valid payload to preview it.";
     const previewViewport = $("billPreviewViewport");
     if (previewViewport) {
@@ -1787,8 +1788,68 @@
   $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
   $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
   $("upiImportPayload").addEventListener("paste", () => setTimeout(applyImportedUpiPayload, 0));
+  $("upiQrImageInput").addEventListener("change", async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type || !["image/png", "image/jpeg", "image/webp"].includes(file.type.toLowerCase())) {
+      $("upiImportStatus").textContent = "Unsupported image. Choose a PNG, JPG or WebP file.";
+      event.target.value = "";
+      return;
+    }
+    if (typeof window.jsQR !== "function") {
+      $("upiImportStatus").textContent = "QR image reader is unavailable. Connect to the internet once, reload the app and try again.";
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("Canvas is unavailable.");
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
+        if (!result || !result.data) {
+          $("upiImportStatus").textContent = "No readable QR code found in this image. Try a clearer, uncropped image.";
+          return;
+        }
+        $("upiImportPayload").value = result.data;
+        $("enableUpiQr").checked = true;
+        applyImportedUpiPayload();
+        persistUpiSettings();
+        $("upiImportStatus").textContent = "QR image decoded. UPI details/content loaded into the manual field.";
+      } catch (error) {
+        $("upiImportStatus").textContent = "Could not read this image. Try another image file.";
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+        event.target.value = "";
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      event.target.value = "";
+      $("upiImportStatus").textContent = "The selected image could not be opened.";
+    };
+    image.src = objectUrl;
+  });
+  $("pasteUpiImportPayloadBtn").addEventListener("click", async () => {
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") throw new Error("Clipboard read is unavailable.");
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) { $("upiImportStatus").textContent = "Clipboard is empty."; return; }
+      $("upiImportPayload").value = text.slice(0, 3000);
+      applyImportedUpiPayload();
+      $("upiImportStatus").textContent = "Clipboard data pasted and checked.";
+    } catch (_) {
+      $("upiImportStatus").textContent = "Paste access was blocked. Use Ctrl+V or long-press inside the text area.";
+      $("upiImportPayload").focus();
+    }
+  });
   $("copyUpiGeneratedPayloadBtn").addEventListener("click", async () => {
-    const value = $("upiGeneratedPayloadText").textContent;
+    const value = $("upiGeneratedPayloadText").value.trim();
     if (!value || value.startsWith("No QR")) return;
     try { await navigator.clipboard.writeText(value); $("upiGeneratedPayloadStatus").textContent = "Payment payload copied."; }
     catch (_) { $("upiGeneratedPayloadStatus").textContent = "Copy unavailable; select and copy the text manually."; }
