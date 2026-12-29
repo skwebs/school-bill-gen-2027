@@ -888,6 +888,8 @@
         : sourceRecords.length && skippedZeroCount
           ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
           : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.";
+      $("upiGeneratedPayloadText").textContent = "No QR payload is currently generated.";
+      $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
       $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedZeroCount ? `${skippedZeroCount} zero-amount bill(s) skipped · ` : ""}No printable bills remain.`;
       $("printBtn").disabled = true;
@@ -911,6 +913,10 @@
       : `${displayRecords.length} bill(s) ready${requiredSkipNote}${zeroSkipNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
+    const payloadStudent = displayRecords[0];
+    const payload = buildUpiPaymentUri(payloadStudent, getStudentBillTotal(payloadStudent));
+    $("upiGeneratedPayloadText").textContent = payload || "No QR payload is currently generated.";
+    $("upiGeneratedPayloadStudent").textContent = payload ? "Payload preview for " + (payloadStudent.name || "Student") + " · Class " + (payloadStudent.className || "-") + " · Roll " + (payloadStudent.roll || "-") : "Enable UPI QR and configure a valid payload to preview it.";
     const previewViewport = $("billPreviewViewport");
     if (previewViewport) {
       previewViewport.scrollLeft = 0;
@@ -1781,6 +1787,12 @@
   $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
   $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
   $("upiImportPayload").addEventListener("paste", () => setTimeout(applyImportedUpiPayload, 0));
+  $("copyUpiGeneratedPayloadBtn").addEventListener("click", async () => {
+    const value = $("upiGeneratedPayloadText").textContent;
+    if (!value || value.startsWith("No QR")) return;
+    try { await navigator.clipboard.writeText(value); $("upiGeneratedPayloadStatus").textContent = "Payment payload copied."; }
+    catch (_) { $("upiGeneratedPayloadStatus").textContent = "Copy unavailable; select and copy the text manually."; }
+  });
   $("previewDemoBtn").addEventListener("click", () => {
     if (showSamplePreview) return;
     showSamplePreview = true;
