@@ -192,7 +192,7 @@
       containers.forEach(node => { node.textContent = "QR unavailable"; });
       return;
     }
-    const sizeMap = { small: 18, medium: 22, large: 26 };
+    const sizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const size = sizeMap[upiSettings.qrSize] || 22;
     containers.forEach(node => {
       const payload = node.dataset.upiPayload;
