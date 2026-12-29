@@ -228,12 +228,12 @@
 <div class="field toggle-field"><input id="enableUpiQr" type="checkbox"/><label for="enableUpiQr">Show UPI payment QR on bills</label></div>
 <div id="upiCommonSettings">
 <div class="settings-subheading">Common QR data</div>
-<div class="field"><label for="upiImportPayload">Paste decoded QR data</label><textarea autocapitalize="off" id="upiImportPayload" maxlength="3000" placeholder="Paste the complete decoded QR string here" rows="4" spellcheck="false"></textarea><small class="settings-note" id="upiImportStatus" aria-live="polite">Paste once to detect and import available details for either QR mode.</small></div>
+<div class="field upi-import-data-field"><label for="upiImportPayload">Paste decoded QR data</label><textarea autocapitalize="off" id="upiImportPayload" maxlength="3000" placeholder="Paste the complete decoded QR string here" rows="4" spellcheck="false"></textarea><div class="upi-import-actions"><button class="secondary" id="pasteUpiImportPayloadBtn" type="button">Paste from clipboard</button><small class="settings-note" id="upiImportStatus" aria-live="polite">Paste once or upload a QR image to import available details for either QR mode.</small></div></div><div class="field"><label for="upiQrImageInput">Read QR from image</label><input accept="image/png,image/jpeg,image/webp" id="upiQrImageInput" type="file"/><small class="settings-note">Select a PNG, JPG or WebP image containing one QR code.</small></div>
 <div class="settings-subheading">Common QR appearance</div>
 <div class="upi-qr-appearance-grid">
 <div class="field"><label for="upiQrSize">Printed QR size</label><select id="upiQrSize"><option value="small">Small · 18 mm</option><option selected="" value="medium">Medium · 22 mm</option><option value="large">Large · 26 mm</option><option value="extra-large">Extra Large · 32 mm</option></select></div>
 <div class="field"><label for="upiLabelMode">QR label</label><select id="upiLabelMode"><option value="vpa">Show VPA as label</option><option value="custom">Show custom text</option><option value="none" selected>No label</option><option value="amount" hidden>Show payment amount</option></select></div>
-<div class="field upi-qr-caption-field"><label for="upiQrLabel">Custom label text</label><input id="upiQrLabel" maxlength="32" placeholder="Scan to Pay" type="text" value="Scan to Pay"/></div>
+<div class="field upi-qr-caption-field" id="upiQrCaptionField" hidden><label for="upiQrLabel">Custom label text</label><input id="upiQrLabel" maxlength="32" placeholder="Scan to Pay" type="text" value="Scan to Pay"/></div>
 </div>
 </div>
 <div class="field"><label for="upiPayloadMode">QR mode</label><select id="upiPayloadMode"><option value="generated">Dynamic QR — use existing settings</option><option selected="" value="custom">Single QR Content — same QR on every bill</option></select><small class="settings-note">Dynamic QR uses the existing UPI fields and can change for each student or bill. Single QR Content prints the same manually entered QR content on every bill.</small></div>
@@ -259,8 +259,7 @@
 <div hidden="" id="upiCustomSettings"></div>
 <div class="settings-subheading">Generated payment payload</div>
 <small class="settings-note" id="upiGeneratedPayloadStudent">Final payload for the first visible bill.</small>
-<pre id="upiGeneratedPayloadText">No QR payload is currently generated.</pre>
-<button class="secondary" id="copyUpiGeneratedPayloadBtn" type="button">Copy generated payload</button>
+<div class="upi-generated-payload-card"><textarea aria-label="Generated payment payload" id="upiGeneratedPayloadText" readonly rows="3">No QR payload is currently generated.</textarea><button class="secondary" id="copyUpiGeneratedPayloadBtn" type="button">Copy payload</button></div>
 <small class="settings-note" id="upiGeneratedPayloadStatus" aria-live="polite"></small>
 </div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
 <button aria-label="Print / Save PDF" disabled="" id="printBtn" title="Print / Save PDF" type="button">
@@ -364,5 +363,5 @@
 <button id="fieldMappingSave" type="button">Save mapping</button>
 </footer>
 </section>
-</div><script defer="True" src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script><script defer="True" src="./js/app.js"></script><script defer="True" id="mobile-pinch-zoom-script-v80" src="./js/zoom-mobile.js"></script><script defer="True" id="desktop-preview-zoom-script-v83" src="./js/zoom-desktop.js"></script><script defer="True" src="./js/pwa.js"></script></body>
+</div><script defer="True" src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script><script defer="True" src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script><script defer="True" src="./js/app.js"></script><script defer="True" id="mobile-pinch-zoom-script-v80" src="./js/zoom-mobile.js"></script><script defer="True" id="desktop-preview-zoom-script-v83" src="./js/zoom-desktop.js"></script><script defer="True" src="./js/pwa.js"></script></body>
 </html>
