@@ -65,7 +65,7 @@
     updateUpiPayloadModeUI();
     $("upiIdInput").value = upiSettings.upiId || "";
     $("upiPayeeInput").value = upiSettings.payeeName || "";
-    $("upiQrSize").value = ["small", "medium", "large"].includes(upiSettings.qrSize) ? upiSettings.qrSize : "medium";
+    $("upiQrSize").value = ["small", "medium", "large", "extra-large"].includes(upiSettings.qrSize) ? upiSettings.qrSize : "medium";
     $("upiIncludeAmount").checked = upiSettings.includeAmount === true;
     $("upiIncludePayee").checked = upiSettings.includePayee === true;
     $("upiIncludeReference").checked = upiSettings.includeReference === true;
@@ -602,7 +602,7 @@
       .filter(Boolean)
       .join("/");
     const upiUri = total !== null && total > 0 ? buildUpiPaymentUri(student, total) : "";
-    const qrSizeMap = { small: 18, medium: 22, large: 26 };
+    const qrSizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const qrSize = qrSizeMap[upiSettings.qrSize] || 22;
     const amountWords = total === null ? "" : amountInWordsIndian(total);
     return `<article class="bill${isSample ? " sample-bill" : ""}${upiUri ? " has-upi-qr" : ""}" style="--upi-qr-size:${qrSize}mm">
@@ -1767,10 +1767,59 @@
     "name", "class", "section", "roll", "month", "tuition", "transport",
     "generator", "examination", "annual", "previousDues", "concession"
   ];
-  const STUDENT_TEMPLATE_ROWS = [
-    ["Aarav Kumar", 5, "A", 12, "October", 800, 300, 50, 100, 0, 0, 100],
-    ["Ananya Singh", 6, "B", 8, "October", 900, 0, 50, 100, 500, 200, 0]
+  // Each worksheet represents one school class. Different rows deliberately
+  // exercise concessions, previous dues, blank values, zero values and fee mixes.
+  const STUDENT_TEMPLATE_SHEETS = [
+    {
+      name: "Class 1",
+      rows: [
+        ["Aarav Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, 0],
+        ["Ananya Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, 100],
+        ["Rohan Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, 50]
+      ]
+    },
+    {
+      name: "Class 2",
+      rows: [
+        ["Priya Kumari", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, 150],
+        ["Aditya Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, 0],
+        ["Sana Parveen", 2, "B", 3, "April", 650, "", 0, "", 0, 0, 75]
+      ]
+    },
+    {
+      name: "Class 3",
+      rows: [
+        ["Rahul Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, 100],
+        ["Neha Kumari", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, 0],
+        ["Vivek Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, 200]
+      ]
+    },
+    {
+      name: "Class 4",
+      rows: [
+        ["Kajal Kumari", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, 200],
+        ["Aman Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, 50],
+        ["Isha Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, 0]
+      ]
+    },
+    {
+      name: "Class 5",
+      rows: [
+        ["Saurav Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, 100],
+        ["Pooja Kumari", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, 250],
+        ["Mohit Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, 0]
+      ]
+    },
+    {
+      name: "Class 6",
+      rows: [
+        ["Simran Kumari", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, 300],
+        ["Deepak Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, 0],
+        ["Nisha Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, 125]
+      ]
+    }
   ];
+  const STUDENT_TEMPLATE_ROWS = STUDENT_TEMPLATE_SHEETS.flatMap(sheet => sheet.rows);
 
   $("sampleBtn").addEventListener("click", () => {
     const csv = [STUDENT_TEMPLATE_HEADERS.join(","),
@@ -1793,10 +1842,12 @@
     button.textContent = "Preparing Excel…";
     try {
       const XLSX = await loadXlsxLibrary();
-      const worksheet = XLSX.utils.aoa_to_sheet([STUDENT_TEMPLATE_HEADERS, ...STUDENT_TEMPLATE_ROWS]);
-      worksheet["!cols"] = STUDENT_TEMPLATE_HEADERS.map(header => ({ wch: Math.max(13, header.length + 2) }));
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Student Bills");
+      STUDENT_TEMPLATE_SHEETS.forEach(sheet => {
+        const worksheet = XLSX.utils.aoa_to_sheet([STUDENT_TEMPLATE_HEADERS, ...sheet.rows]);
+        worksheet["!cols"] = STUDENT_TEMPLATE_HEADERS.map(header => ({ wch: Math.max(13, header.length + 2) }));
+        XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
+      });
       XLSX.writeFile(workbook, "demand-bill-template.xlsx");
     } catch (error) {
       alert(error?.message || "Could not create the Excel template.");
