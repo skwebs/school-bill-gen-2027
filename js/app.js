@@ -171,7 +171,7 @@
     if (refUrl) {
       try {
         const parsedRefUrl = new URL(refUrl);
-        if (["http:", "https:"].includes(parsedRefUrl.protocol)) addParam("refUrl", parsedRefUrl.href);
+        if (["http:", "https:"].includes(parsedRefUrl.protocol)) addParam("url", parsedRefUrl.href);
       } catch (_) { /* Ignore malformed optional reference URLs. */ }
     }
     addParam("x_meta", String(upiSettings.extraMeta || "").trim());
