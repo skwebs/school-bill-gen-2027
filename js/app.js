@@ -24,7 +24,7 @@
     includeAmount: false, includePayee: false, includeReference: false,
     includeStudent: false, includeRoll: false, includeMonth: false,
     merchantCode: "", mode: "", purpose: "", refUrl: "", extraMeta: "",
-    showLabel: false, labelText: "Scan to Pay"
+    showLabel: false, labelMode: "none", labelText: "Scan to Pay", currency: "INR", importedParams: []
   };
   let upiSettings = (() => {
     try {
@@ -36,7 +36,7 @@
     upiSettings = {
       enabled: $("enableUpiQr").checked,
       payloadMode: $("upiPayloadMode").value === "custom" ? "custom" : "generated",
-      customContent: $("upiCustomContent").value,
+      customContent: $("upiImportPayload").value.trim(),
       upiId: $("upiIdInput").value.trim(),
       payeeName: $("upiPayeeInput").value.trim(),
       qrSize: $("upiQrSize").value,
@@ -51,7 +51,8 @@
       purpose: $("upiPurpose").value.trim(),
       refUrl: $("upiRefUrl").value.trim(),
       extraMeta: $("upiExtraMeta").value.trim(),
-      showLabel: $("upiShowLabel").checked,
+      showLabel: $("upiLabelMode").value !== "none",
+      labelMode: $("upiLabelMode").value,
       labelText: $("upiQrLabel").value.trim() || "Scan to Pay"
     };
     try { localStorage.setItem(UPI_SETTINGS_KEY, JSON.stringify(upiSettings)); }
@@ -61,11 +62,13 @@
   function hydrateUpiSettings() {
     $("enableUpiQr").checked = Boolean(upiSettings.enabled);
     $("upiPayloadMode").value = upiSettings.payloadMode === "custom" ? "custom" : "generated";
-    $("upiCustomContent").value = upiSettings.customContent || "";
+    $("upiImportPayload").value = upiSettings.customContent || "";
+    $("upiLabelMode").value = ["vpa","custom","none","amount"].includes(upiSettings.labelMode) ? upiSettings.labelMode : (upiSettings.showLabel ? "custom" : "none");
+    $("upiQrLabel").value = upiSettings.labelText || "Scan to Pay";
     updateUpiPayloadModeUI();
     $("upiIdInput").value = upiSettings.upiId || "";
     $("upiPayeeInput").value = upiSettings.payeeName || "";
-    $("upiQrSize").value = ["small", "medium", "large"].includes(upiSettings.qrSize) ? upiSettings.qrSize : "medium";
+    $("upiQrSize").value = ["small", "medium", "large", "extra-large"].includes(upiSettings.qrSize) ? upiSettings.qrSize : "medium";
     $("upiIncludeAmount").checked = upiSettings.includeAmount === true;
     $("upiIncludePayee").checked = upiSettings.includePayee === true;
     $("upiIncludeReference").checked = upiSettings.includeReference === true;
@@ -77,16 +80,37 @@
     $("upiPurpose").value = upiSettings.purpose || "";
     $("upiRefUrl").value = upiSettings.refUrl || "";
     $("upiExtraMeta").value = upiSettings.extraMeta || "";
-    $("upiShowLabel").checked = upiSettings.showLabel === true;
-    $("upiQrLabel").value = upiSettings.labelText || "Scan to Pay";
-    $("upiQrLabel").disabled = !$("upiShowLabel").checked;
     updateUpiVpaHint();
+    updateUpiLabelModeUI();
   }
   function updateUpiPayloadModeUI() {
     const singleQrMode = $("upiPayloadMode").value === "custom";
     $("upiGeneratedSettings").hidden = singleQrMode;
     $("upiCustomSettings").hidden = !singleQrMode;
+    updateUpiLabelModeUI();
   }
+  function updateUpiLabelModeUI() {
+    const option = $("upiLabelMode").querySelector('option[value="amount"]');
+    if (option) option.hidden = $("upiPayloadMode").value !== "generated";
+    if ($("upiPayloadMode").value !== "generated" && $("upiLabelMode").value === "amount") $("upiLabelMode").value = "vpa";
+    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";
+  }
+
+  function applyImportedUpiPayload() {
+    const raw = $("upiImportPayload").value.trim();
+    if (!raw) return;
+    if (!/^upi:\/\/pay(?:\?|$)/i.test(raw)) { $("upiImportStatus").textContent = "Saved as static QR content; Dynamic mode requires a UPI payment URI."; upiSettings.customContent = raw; persistUpiSettings(); return; }
+    let parsed; try { parsed = new URL(raw); } catch (_) { $("upiImportStatus").textContent = "Invalid UPI payment string."; return; }
+    const p = parsed.searchParams, vpa = p.get("pa") || "";
+    if (!isValidUpiVpa(vpa)) { $("upiImportStatus").textContent = "VPA (pa) is missing or invalid."; return; }
+    [["upiIdInput",vpa],["upiPayeeInput",p.get("pn")],["upiMerchantCode",p.get("mc")],["upiMode",p.get("mode")],["upiPurpose",p.get("purpose")],["upiRefUrl",p.get("url") || p.get("refUrl")],["upiExtraMeta",p.get("x_meta")]].forEach(([id,value]) => { if (value) $(id).value = value; });
+    upiSettings.currency = p.get("cu") || "INR";
+    upiSettings.importedParams = Array.from(p.entries()).filter(([key]) => !["pa","pn","mc","mode","purpose","url","refUrl","x_meta","cu","am","tn","tr"].includes(key));
+    $("upiIncludePayee").checked = Boolean(p.get("pn")); $("upiIncludeAmount").checked = true;
+    $("upiImportStatus").textContent = "UPI details detected and imported. Static keeps the original string; Dynamic uses the imported settings.";
+    upiSettings.customContent = raw; persistUpiSettings(); updateUpiVpaHint();
+  }
+
   function isValidUpiVpa(value) {
     const vpa = String(value || "").trim();
     if (vpa.length < 5 || vpa.length > 100 || /\s/.test(vpa)) return false;
@@ -136,7 +160,7 @@
     const payee = String(upiSettings.payeeName || "").trim() || schoolDetails.name || "School";
     if (upiSettings.includePayee !== false) addParam("pn", payee);
     if (upiSettings.includeAmount !== false) addParam("am", amount.toFixed(2));
-    addParam("cu", "INR");
+    addParam("cu", String(upiSettings.currency || "INR").trim() || "INR");
 
     // Merchant-specific fields are optional. Keep them out of personal QR payloads
     // unless the user explicitly configures them for the receiving PSP/bank.
@@ -147,10 +171,12 @@
     if (refUrl) {
       try {
         const parsedRefUrl = new URL(refUrl);
-        if (["http:", "https:"].includes(parsedRefUrl.protocol)) addParam("refUrl", parsedRefUrl.href);
+        if (["http:", "https:"].includes(parsedRefUrl.protocol)) addParam("url", parsedRefUrl.href);
       } catch (_) { /* Ignore malformed optional reference URLs. */ }
     }
     addParam("x_meta", String(upiSettings.extraMeta || "").trim());
+    const usedKeys = new Set(params.map(item => item.slice(0, item.indexOf("="))));
+    (upiSettings.importedParams || []).forEach(([key,value]) => { if (key && !usedKeys.has(key) && value !== "") addParam(key,value); });
 
     const note = [];
     if (upiSettings.includeStudent !== false && student.name) note.push(student.name);
@@ -178,11 +204,11 @@
   }
 
   function buildUpiQrCaption(total) {
-    const caption = String(upiSettings.labelText || "Scan to Pay").trim() || "Scan to Pay";
-    // A shared custom QR can contain arbitrary content; do not infer or append a bill amount.
-    if (upiSettings.payloadMode === "custom" || upiSettings.includeAmount === false) return escapeHtml(caption);
-    const formattedAmount = Number(total).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-    return `${escapeHtml(caption)} <strong class="dynamic-value">₹${formattedAmount}</strong>`;
+    const mode = upiSettings.labelMode || (upiSettings.showLabel ? "custom" : "none");
+    if (mode === "none") return "";
+    if (mode === "vpa") return escapeHtml(String(upiSettings.upiId || "").trim());
+    if (mode === "amount" && upiSettings.payloadMode === "generated") return Number.isFinite(total) ? '<strong class="dynamic-value">₹' + Number(total).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + '</strong>' : "";
+    return escapeHtml(String(upiSettings.labelText || "Scan to Pay").trim() || "Scan to Pay");
   }
 
   function renderUpiQrCodes() {
@@ -192,7 +218,7 @@
       containers.forEach(node => { node.textContent = "QR unavailable"; });
       return;
     }
-    const sizeMap = { small: 18, medium: 22, large: 26 };
+    const sizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const size = sizeMap[upiSettings.qrSize] || 22;
     containers.forEach(node => {
       const payload = node.dataset.upiPayload;
@@ -601,8 +627,8 @@
       .map(value => String(value || "").trim())
       .filter(Boolean)
       .join("/");
-    const upiUri = total !== null && total > 0 ? buildUpiPaymentUri(student, total) : "";
-    const qrSizeMap = { small: 18, medium: 22, large: 26 };
+    const upiUri = upiSettings.enabled && (upiSettings.payloadMode === "custom" ? Boolean(String(upiSettings.customContent || "").trim()) : total !== null && total > 0) ? buildUpiPaymentUri(student, total) : "";
+    const qrSizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const qrSize = qrSizeMap[upiSettings.qrSize] || 22;
     const amountWords = total === null ? "" : amountInWordsIndian(total);
     return `<article class="bill${isSample ? " sample-bill" : ""}${upiUri ? " has-upi-qr" : ""}" style="--upi-qr-size:${qrSize}mm">
@@ -664,6 +690,24 @@
         ${upiUri ? `<div class="upi-payment is-visible"><div class="upi-payment-code" data-upi-payload="${escapeHtml(upiUri)}" aria-label="UPI payment QR code"></div>${upiSettings.showLabel !== false ? `<span class="upi-payment-label"><span class="static-label">${buildUpiQrCaption(total)}</span></span>` : ""}</div>` : ""}
       </div>
     </article>`;
+  }
+
+  let extraFeeUpdateTimer = 0;
+
+  function scheduleExtraFeeUpdate() {
+    if (extraFeeUpdateTimer) clearTimeout(extraFeeUpdateTimer);
+    extraFeeUpdateTimer = setTimeout(() => {
+      extraFeeUpdateTimer = 0;
+      saveAppSettings();
+      render();
+    }, 300);
+  }
+
+  function flushExtraFeeUpdate() {
+    if (extraFeeUpdateTimer) clearTimeout(extraFeeUpdateTimer);
+    extraFeeUpdateTimer = 0;
+    saveAppSettings();
+    render();
   }
 
   function renderExtraFeeRows() {
@@ -794,10 +838,42 @@
     })).filter(item => item.missing.length);
   }
 
+  let selectedClassFilter = "all";
+
+  function updateClassFilterOptions() {
+    const field = $("classFilterField");
+    const select = $("classFilter");
+    if (!field || !select) return;
+    const classValues = [...new Set(records
+      .map(student => String(student.className ?? "").trim())
+      .filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    if (selectedClassFilter !== "all" && !classValues.includes(selectedClassFilter)) {
+      selectedClassFilter = "all";
+    }
+    select.innerHTML = [
+      '<option value="all">All Classes</option>',
+      ...classValues.map(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        return option.outerHTML;
+      })
+    ].join("");
+    select.value = selectedClassFilter;
+    field.hidden = showSamplePreview || classValues.length < 2;
+    select.disabled = showSamplePreview || classValues.length < 2;
+  }
+
   function render() {
     updateBillsActionVisibility();
+    updateClassFilterOptions();
     const sampleCount = Math.min(6, Math.max(1, Number($("sampleCount").value) || 2));
-    const sourceRecords = showSamplePreview ? SAMPLE_RECORDS.slice(0, sampleCount) : records;
+    const sourceRecords = showSamplePreview
+      ? SAMPLE_RECORDS.slice(0, sampleCount)
+      : (selectedClassFilter === "all"
+        ? records
+        : records.filter(student => String(student.className ?? "").trim() === selectedClassFilter));
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
     const invalidStudents = new Set(lastRequiredFieldIssues.map(item => item.student));
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
@@ -812,6 +888,8 @@
         : sourceRecords.length && skippedZeroCount
           ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
           : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.";
+      $("upiGeneratedPayloadText").textContent = "No QR payload is currently generated.";
+      $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
       $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedZeroCount ? `${skippedZeroCount} zero-amount bill(s) skipped · ` : ""}No printable bills remain.`;
       $("printBtn").disabled = true;
@@ -835,6 +913,10 @@
       : `${displayRecords.length} bill(s) ready${requiredSkipNote}${zeroSkipNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
+    const payloadStudent = displayRecords[0];
+    const payload = buildUpiPaymentUri(payloadStudent, getStudentBillTotal(payloadStudent));
+    $("upiGeneratedPayloadText").textContent = payload || "No QR payload is currently generated.";
+    $("upiGeneratedPayloadStudent").textContent = payload ? "Payload preview for " + (payloadStudent.name || "Student") + " · Class " + (payloadStudent.className || "-") + " · Roll " + (payloadStudent.roll || "-") : "Enable UPI QR and configure a valid payload to preview it.";
     const previewViewport = $("billPreviewViewport");
     if (previewViewport) {
       previewViewport.scrollLeft = 0;
@@ -1403,10 +1485,11 @@
           box-sizing:border-box !important;
         }
         .print-page .bill .bill-bottom-area.has-upi-qr {
-          flex-basis:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+          flex-basis:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          min-height:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          height:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          max-height:none !important;
+          overflow:visible !important;
         }
         .print-page .bill .bill-bottom-left {
           display:flex !important;
@@ -1478,12 +1561,28 @@
         .print-page .bill .bill-bottom-area > .upi-payment {
           position:static !important;
           display:flex !important;
-          flex:0 0 var(--upi-qr-size, 22mm) !important;
+          flex:0 0 auto !important;
           flex-direction:column !important;
+          align-items:center !important;
           align-self:flex-end !important;
+          gap:0.8mm !important;
           width:var(--upi-qr-size, 22mm) !important;
           max-width:var(--upi-qr-size, 22mm) !important;
+          min-width:0 !important;
+          height:auto !important;
+          overflow:visible !important;
           margin:0 !important;
+        }
+        .print-page .bill .bill-bottom-area > .upi-payment .upi-payment-label {
+          display:block !important;
+          flex:0 0 auto !important;
+          width:100% !important;
+          max-width:100% !important;
+          text-align:center !important;
+          white-space:normal !important;
+          overflow-wrap:anywhere !important;
+          font-size:6pt !important;
+          line-height:1.1 !important;
         }
         .print-page .bill .bill-bottom-area > .upi-payment .upi-payment-code {
           display:grid !important;
@@ -1653,15 +1752,22 @@
     const amountIndex = event.target.dataset.extraFeeAmount;
     if (labelIndex !== undefined) extraFeeItems[Number(labelIndex)].label = event.target.value;
     if (amountIndex !== undefined) extraFeeItems[Number(amountIndex)].amount = event.target.value;
-    saveAppSettings();
-    render();
+    if (labelIndex !== undefined || amountIndex !== undefined) scheduleExtraFeeUpdate();
+  });
+  $("extraFeeRows").addEventListener("change", event => {
+    if (event.target.dataset.extraFeeLabel !== undefined || event.target.dataset.extraFeeAmount !== undefined) {
+      flushExtraFeeUpdate();
+    }
   });
   $("extraFeeRows").addEventListener("click", event => {
     const index = event.target.dataset.removeExtraFee;
     if (index === undefined) return;
     extraFeeItems.splice(Number(index), 1);
     renderExtraFeeRows();
-    saveAppSettings();
+    flushExtraFeeUpdate();
+  });
+  $("classFilter")?.addEventListener("change", event => {
+    selectedClassFilter = event.target.value || "all";
     render();
   });
   $("sampleCount").addEventListener("change", () => { saveAppSettings(); render(); });
@@ -1674,10 +1780,18 @@
     updateUpiPayloadModeUI();
     persistUpiSettings();
   });
-  ["enableUpiQr", "upiCustomContent", "upiIdInput", "upiPayeeInput", "upiQrSize", "upiIncludeAmount", "upiIncludePayee", "upiMerchantCode", "upiMode", "upiPurpose", "upiRefUrl", "upiExtraMeta", "upiIncludeReference", "upiIncludeStudent", "upiIncludeRoll", "upiIncludeMonth", "upiShowLabel", "upiQrLabel"].forEach(id => {
+  ["enableUpiQr", "upiIdInput", "upiPayeeInput", "upiQrSize", "upiIncludeAmount", "upiIncludePayee", "upiMerchantCode", "upiMode", "upiPurpose", "upiRefUrl", "upiExtraMeta", "upiIncludeReference", "upiIncludeStudent", "upiIncludeRoll", "upiIncludeMonth", "upiLabelMode", "upiQrLabel"].forEach(id => {
     if (id === "upiIdInput") $(id).addEventListener("input", updateUpiVpaHint);
-    if (id === "upiShowLabel") $(id).addEventListener("change", () => { $("upiQrLabel").disabled = !$("upiShowLabel").checked; });
     $(id).addEventListener("change", persistUpiSettings);
+  });
+  $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
+  $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
+  $("upiImportPayload").addEventListener("paste", () => setTimeout(applyImportedUpiPayload, 0));
+  $("copyUpiGeneratedPayloadBtn").addEventListener("click", async () => {
+    const value = $("upiGeneratedPayloadText").textContent;
+    if (!value || value.startsWith("No QR")) return;
+    try { await navigator.clipboard.writeText(value); $("upiGeneratedPayloadStatus").textContent = "Payment payload copied."; }
+    catch (_) { $("upiGeneratedPayloadStatus").textContent = "Copy unavailable; select and copy the text manually."; }
   });
   $("previewDemoBtn").addEventListener("click", () => {
     if (showSamplePreview) return;
@@ -1689,17 +1803,98 @@
     showSamplePreview = false;
     render();
   });
+  const STUDENT_TEMPLATE_HEADERS = [
+    "name", "class", "section", "roll", "month", "tuition", "transport",
+    "generator", "examination", "annual", "previousDues", "concession"
+  ];
+  // Each worksheet represents one school class. Different rows deliberately
+  // exercise concessions, previous dues, blank values, zero values and fee mixes.
+  const STUDENT_TEMPLATE_SHEETS = [
+    {
+      name: "Class 1",
+      rows: [
+        ["Aarav Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, 0],
+        ["Ananya Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, 100],
+        ["Rohan Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, 50]
+      ]
+    },
+    {
+      name: "Class 2",
+      rows: [
+        ["Priya Kumari", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, 150],
+        ["Aditya Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, 0],
+        ["Sana Parveen", 2, "B", 3, "April", 650, "", 0, "", 0, 0, 75]
+      ]
+    },
+    {
+      name: "Class 3",
+      rows: [
+        ["Rahul Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, 100],
+        ["Neha Kumari", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, 0],
+        ["Vivek Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, 200]
+      ]
+    },
+    {
+      name: "Class 4",
+      rows: [
+        ["Kajal Kumari", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, 200],
+        ["Aman Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, 50],
+        ["Isha Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, 0]
+      ]
+    },
+    {
+      name: "Class 5",
+      rows: [
+        ["Saurav Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, 100],
+        ["Pooja Kumari", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, 250],
+        ["Mohit Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, 0]
+      ]
+    },
+    {
+      name: "Class 6",
+      rows: [
+        ["Simran Kumari", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, 300],
+        ["Deepak Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, 0],
+        ["Nisha Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, 125]
+      ]
+    }
+  ];
+  const STUDENT_TEMPLATE_ROWS = STUDENT_TEMPLATE_SHEETS.flatMap(sheet => sheet.rows);
+
   $("sampleBtn").addEventListener("click", () => {
-    const csv = [
-      "name,class,roll,month,tuition,transport,generator,examination,annual,previousDues",
-      '"Aarav Kumar",5,12,October,800,300,50,100,0,0',
-      '"Ananya Singh",6,8,October,900,0,50,100,500,200'
+    const csv = [STUDENT_TEMPLATE_HEADERS.join(","),
+      ...STUDENT_TEMPLATE_ROWS.map(row => row.map(value => {
+        const text = String(value ?? "");
+        return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+      }).join(","))
     ].join("\r\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "demand-bill-template.csv"; a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $("sampleXlsxBtn")?.addEventListener("click", async () => {
+    const button = $("sampleXlsxBtn");
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing Excel…";
+    try {
+      const XLSX = await loadXlsxLibrary();
+      const workbook = XLSX.utils.book_new();
+      STUDENT_TEMPLATE_SHEETS.forEach(sheet => {
+        const worksheet = XLSX.utils.aoa_to_sheet([STUDENT_TEMPLATE_HEADERS, ...sheet.rows]);
+        worksheet["!cols"] = STUDENT_TEMPLATE_HEADERS.map(header => ({ wch: Math.max(13, header.length + 2) }));
+        XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
+      });
+      XLSX.writeFile(workbook, "demand-bill-template.xlsx");
+    } catch (error) {
+      alert(error?.message || "Could not create the Excel template.");
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
   });
   hydrateAppSettings();
   renderExtraFeeRows();

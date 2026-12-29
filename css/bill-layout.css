@@ -1862,3 +1862,155 @@
     overflow-wrap: anywhere !important;
   }
 }
+
+
+/* QR caption layout: reserve vertical room for the caption in preview and print. */
+.bill.has-upi-qr .bill-bottom-area {
+  height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.8mm !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  min-width: 0 !important;
+  max-width: var(--upi-qr-size, 22mm) !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code {
+  flex: 0 0 var(--upi-qr-size, 22mm) !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  height: var(--upi-qr-size, 22mm) !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  font-size: 6pt !important;
+  line-height: 1.1 !important;
+}
+@media print {
+  .print-page .bill.has-upi-qr .bill-bottom-area {
+    height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    width: var(--upi-qr-size, 22mm) !important;
+    min-width: 0 !important;
+    max-width: var(--upi-qr-size, 22mm) !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 6pt !important;
+    line-height: 1.1 !important;
+  }
+}
+
+
+/* Extra-large QR: keep its lower-right edge anchored and grow toward top-left. */
+.bill.has-upi-qr .bill-bottom-area {
+  min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment {
+  align-self: flex-end !important;
+  margin-left: auto !important;
+  margin-top: auto !important;
+}
+@media print {
+  .print-page .bill.has-upi-qr .bill-bottom-area {
+    min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    align-self: flex-end !important;
+    margin-left: auto !important;
+    margin-top: auto !important;
+  }
+}
+
+
+/* Final QR/footer sizing correction for preview and print. */
+.bill.has-upi-qr .bill-bottom-area > .upi-payment {
+  flex: 0 0 auto !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  min-width: var(--upi-qr-size, 22mm) !important;
+  max-width: var(--upi-qr-size, 22mm) !important;
+  height: auto !important;
+  margin: 0 0 0 auto !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code,
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code canvas,
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code img {
+  display: block !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  min-width: var(--upi-qr-size, 22mm) !important;
+  max-width: var(--upi-qr-size, 22mm) !important;
+  height: var(--upi-qr-size, 22mm) !important;
+  min-height: var(--upi-qr-size, 22mm) !important;
+  max-height: var(--upi-qr-size, 22mm) !important;
+  object-fit: fill !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+  width: 100% !important;
+  text-align: center !important;
+  margin: 0 !important;
+}
+.bill.has-upi-qr .bill-bottom-left .bill-footer,
+.bill.has-upi-qr .bill-bottom-left .bill-footer-main {
+  min-height: 5.5mm !important;
+}
+.bill.has-upi-qr .bill-bottom-left .bill-footer-main {
+  padding-bottom: 0.3mm !important;
+}
+@media print {
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    flex: 0 0 auto !important;
+    width: var(--upi-qr-size, 22mm) !important;
+    min-width: var(--upi-qr-size, 22mm) !important;
+    max-width: var(--upi-qr-size, 22mm) !important;
+    margin: 0 0 0 auto !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code,
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code canvas,
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code img {
+    width: var(--upi-qr-size, 22mm) !important;
+    min-width: var(--upi-qr-size, 22mm) !important;
+    max-width: var(--upi-qr-size, 22mm) !important;
+    height: var(--upi-qr-size, 22mm) !important;
+    min-height: var(--upi-qr-size, 22mm) !important;
+    max-height: var(--upi-qr-size, 22mm) !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-left .bill-footer,
+  .print-page .bill.has-upi-qr .bill-bottom-left .bill-footer-main {
+    min-height: 5.5mm !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-left .bill-footer-main {
+    padding-bottom: 0.3mm !important;
+  }
+}
