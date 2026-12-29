@@ -2014,58 +2014,59 @@
     render();
   });
   const STUDENT_TEMPLATE_HEADERS = [
-    "name", "class", "section", "roll", "month", "tuition", "transport",
-    "generator", "examination", "annual", "previousDues", "concession"
+    "name", "fatherName", "class", "section", "roll", "month", "tuition", "transport",
+    "generator", "examination", "annual", "previousDues", "advanceCredit", "concession", "paymentReceived"
   ];
-  // Each worksheet represents one school class. Different rows deliberately
-  // exercise concessions, previous dues, blank values, zero values and fee mixes.
+  // Each worksheet represents one school class. Sample rows cover paid,
+  // partially paid, unpaid and advance-payment cases, plus dues, credits,
+  // concessions, blank values and zero values.
   const STUDENT_TEMPLATE_SHEETS = [
     {
       name: "Class 1",
       rows: [
-        ["Aarav Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, 0],
-        ["Ananya Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, 100],
-        ["Rohan Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, 50]
+        ["Aarav Kumar", "Ramesh Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, 0, 0, 1000],
+        ["Ananya Singh", "Sanjay Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, 0, 100, 500],
+        ["Rohan Kumar", "Rajesh Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, 0, 50, 0]
       ]
     },
     {
       name: "Class 2",
       rows: [
-        ["Priya Kumari", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, 150],
-        ["Aditya Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, 0],
-        ["Sana Parveen", 2, "B", 3, "April", 650, "", 0, "", 0, 0, 75]
+        ["Priya Kumari", "Sunil Kumar", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, 100, 150, 1050],
+        ["Aditya Raj", "Manoj Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, 200, 0, 1500],
+        ["Sana Parveen", "Imran Khan", 2, "B", 3, "April", 650, "", 0, "", 0, 0, 0, 75, 200]
       ]
     },
     {
       name: "Class 3",
       rows: [
-        ["Rahul Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, 100],
-        ["Neha Kumari", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, 0],
-        ["Vivek Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, 200]
+        ["Rahul Kumar", "Mukesh Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, 0, 100, 500],
+        ["Neha Kumari", "Ashok Kumar", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, 0, 0, 1450],
+        ["Vivek Singh", "Dinesh Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, 0, 200, 0]
       ]
     },
     {
       name: "Class 4",
       rows: [
-        ["Kajal Kumari", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, 200],
-        ["Aman Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, 50],
-        ["Isha Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, 0]
+        ["Kajal Kumari", "Ravi Kumar", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, 200, 200, 500],
+        ["Aman Raj", "Suresh Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, 0, 50, 1580],
+        ["Isha Singh", "Prakash Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, 0, 0, 0]
       ]
     },
     {
       name: "Class 5",
       rows: [
-        ["Saurav Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, 100],
-        ["Pooja Kumari", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, 250],
-        ["Mohit Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, 0]
+        ["Saurav Kumar", "Rajendra Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, 0, 100, 1000],
+        ["Pooja Kumari", "Vijay Kumar", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, 250, 250, 1000],
+        ["Mohit Raj", "Ajay Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, 0, 0, 0]
       ]
     },
     {
       name: "Class 6",
       rows: [
-        ["Simran Kumari", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, 300],
-        ["Deepak Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, 0],
-        ["Nisha Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, 125]
+        ["Simran Kumari", "Rakesh Kumar", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, 300, 300, 500],
+        ["Deepak Kumar", "Arun Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, 0, 0, 2075],
+        ["Nisha Singh", "Manoj Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, 0, 125, 0]
       ]
     }
   ];
