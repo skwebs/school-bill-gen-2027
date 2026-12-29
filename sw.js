@@ -1,4 +1,4 @@
-const CACHE_NAME = "school-bill-generator-v65";
+const CACHE_NAME = "school-bill-generator-v66";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -31,6 +31,17 @@ self.addEventListener("install", event => {
       }
     } catch (error) {
       // UPI QR generation will report unavailable if the library was not cached.
+    }
+
+    // Pre-cache jsQR so QR image decoding remains available offline after install.
+    try {
+      const jsQrUrl = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+      const jsQrResponse = await fetch(jsQrUrl, { mode: "cors", credentials: "omit", cache: "no-cache" });
+      if (jsQrResponse.ok && jsQrResponse.type !== "opaque") {
+        await cache.put(new Request(jsQrUrl, { mode: "cors" }), jsQrResponse.clone());
+      }
+    } catch (error) {
+      // Image decoding reports unavailable if the library could not be cached.
     }
 
     // Pre-cache SheetJS while the updated app is installed online. This makes
@@ -101,6 +112,26 @@ self.addEventListener("fetch", event => {
 
   // Serve cached QRCode.js offline after a successful online fetch.
   if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/qrcodejs@1.0.0/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cacheKey = new Request(request.url, { mode: "cors" });
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.ok && response.type !== "opaque") {
+          await cache.put(cacheKey, response.clone());
+        }
+        return response;
+      } catch (_) {
+        return (await cache.match(cacheKey)) || new Response("", { status: 503 });
+      }
+    })());
+    return;
+  }
+
+  // Serve cached jsQR offline after a successful online fetch.
+  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/jsqr@1.4.0/")) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cacheKey = new Request(request.url, { mode: "cors" });
