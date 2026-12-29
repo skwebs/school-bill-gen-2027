@@ -73,8 +73,13 @@
 <button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
 <button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
 <span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
+<section class="payment-management" aria-label="Monthly student payments">
+  <div class="payment-management-heading"><strong>Monthly payment tracking</strong><button class="secondary" id="exportNextMonthBtn" type="button" disabled>Download next-month Excel</button></div>
+  <p class="settings-note">Enter one total payment received per student for the selected billing month. The next-month Excel carries forward unpaid balances as Previous Dues and excess payments as Advance Credit.</p>
+  <div id="paymentManager"><p class="settings-note">Import student records to manage monthly payments.</p></div>
+</section>
 <div class="hint">
-    Excel/CSV headers: name, class, roll, month, tuition, transport, generator, examination, annual, previousDues.
+    Excel/CSV headers: name, fatherName, class, section, roll, month, tuition, transport, generator, examination, annual, previousDues, advanceCredit, concession, paymentReceived.
     Choose one or more worksheets during import (internet is required to load the Excel reader on first use). Amounts are in rupees. Four bills are placed on each A4 portrait page.
   </div>
 </div>
