@@ -93,7 +93,8 @@
     const option = $("upiLabelMode").querySelector('option[value="amount"]');
     if (option) option.hidden = $("upiPayloadMode").value !== "generated";
     if ($("upiPayloadMode").value !== "generated" && $("upiLabelMode").value === "amount") $("upiLabelMode").value = "vpa";
-    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";\n    $("upiQrCaptionField").hidden = $("upiLabelMode").value !== "custom";
+    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";
+    $("upiQrCaptionField").hidden = $("upiLabelMode").value !== "custom";
   }
 
   function applyImportedUpiPayload() {
