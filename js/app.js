@@ -387,7 +387,7 @@
     return [student.className, student.roll, student.name].map(value => String(value || "").trim().toLowerCase()).join("|");
   }
   async function saveMonthlyRecords(month, studentList) {
-    if (!/^\\d{4}-\\d{2}$/.test(month || "")) return;
+    if (!/^\d{4}-\d{2}$/.test(month || "")) return;
     const db = await openStudentDatabase();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(["students", "monthlyRecords"], "readwrite");
@@ -452,12 +452,10 @@
   async function restoreCurrentMonthRecords() {
     try {
       const stored = await loadMonthlyRecords($("billingMonth").value);
-      if (!records.length && stored.length) {
-        records = stored;
-        showSamplePreview = false;
-        updateRemapImportedButton();
-        render();
-      }
+      records = stored;
+      showSamplePreview = stored.length === 0;
+      updateRemapImportedButton();
+      render();
       renderPaymentManager();
     } catch (error) {
       console.warn("Student database could not be loaded:", error);
@@ -1848,7 +1846,7 @@
       printWindow.close();
     }
   });
-  $("paymentManager").addEventListener("input", event => {
+  $("paymentManager").addEventListener("change", event => {
     const index = Number(event.target.dataset.paymentIndex);
     if (!Number.isInteger(index) || !records[index]) return;
     const value = String(event.target.value || "0");
