@@ -365,6 +365,133 @@
     { name: "Neha Kumari", fatherName: "Ashok Kumar", section: "A", className: "4", roll: "18", month: "October", tuition: "750", transport: "250", generator: "50", examination: "100", annual: "200", previousDues: "0" }
   ];
 
+  const STUDENT_DB_NAME = "nps-school-billing-db-v1";
+  const STUDENT_DB_VERSION = 1;
+  let studentDbPromise = null;
+  function openStudentDatabase() {
+    if (studentDbPromise) return studentDbPromise;
+    studentDbPromise = new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) { reject(new Error("IndexedDB is not available in this browser.")); return; }
+      const request = indexedDB.open(STUDENT_DB_NAME, STUDENT_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("students")) db.createObjectStore("students", { keyPath: "studentKey" });
+        if (!db.objectStoreNames.contains("monthlyRecords")) db.createObjectStore("monthlyRecords", { keyPath: "month" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Could not open student database."));
+    });
+    return studentDbPromise;
+  }
+  function makeStudentKey(student) {
+    return [student.className, student.roll, student.name].map(value => String(value || "").trim().toLowerCase()).join("|");
+  }
+  async function saveMonthlyRecords(month, studentList) {
+    if (!/^\\d{4}-\\d{2}$/.test(month || "")) return;
+    const db = await openStudentDatabase();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(["students", "monthlyRecords"], "readwrite");
+      const studentStore = tx.objectStore("students");
+      studentList.forEach(student => {
+        const studentKey = makeStudentKey(student);
+        studentStore.put({ studentKey, name: student.name || "", fatherName: student.fatherName || "", className: student.className || "", section: student.section || "", roll: student.roll || "" });
+      });
+      tx.objectStore("monthlyRecords").put({ month, records: studentList.map(student => ({ ...student })) });
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+  }
+  async function loadMonthlyRecords(month) {
+    const db = await openStudentDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("monthlyRecords", "readonly");
+      const request = tx.objectStore("monthlyRecords").get(month);
+      request.onsuccess = () => resolve(Array.isArray(request.result?.records) ? request.result.records : []);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  function parseMoney(value) {
+    const text = String(value ?? "").replace(/,/g, "").trim();
+    if (!text) return 0;
+    const amount = Number(text);
+    return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+  }
+  function getPaymentSummary(student) {
+    const billTotal = getStudentBillTotal(student);
+    const payment = parseMoney(student.paymentReceived);
+    const net = billTotal - payment;
+    return { billTotal, payment, outstanding: Math.max(0, net), advance: Math.max(0, -net),
+      status: net < -0.005 ? "Advance" : net > 0.005 ? (payment > 0 ? "Partially paid" : "Unpaid") : "Paid" };
+  }
+  function renderPaymentManager() {
+    const host = $("paymentManager");
+    if (!host) return;
+    if (showSamplePreview || !records.length) {
+      host.innerHTML = '<p class="settings-note">Import student records and switch to Real bills to enter payments and prepare the next-month Excel file.</p>';
+      $("exportNextMonthBtn").disabled = true;
+      return;
+    }
+    const summaries = records.map((student, index) => ({ student, index, summary: getPaymentSummary(student) }));
+    const totalOutstanding = summaries.reduce((sum, item) => sum + item.summary.outstanding, 0);
+    const totalAdvance = summaries.reduce((sum, item) => sum + item.summary.advance, 0);
+    host.innerHTML = `
+      <div class="payment-summary">
+        <span><strong>${records.length}</strong> Students</span>
+        <span><strong>₹${totalOutstanding.toLocaleString("en-IN", {maximumFractionDigits:2})}</strong> Outstanding</span>
+        <span><strong>₹${totalAdvance.toLocaleString("en-IN", {maximumFractionDigits:2})}</strong> Advance</span>
+      </div>
+      <div class="payment-table-wrap"><table class="payment-table">
+        <thead><tr><th>Student</th><th>Bill total</th><th>Payment received (₹)</th><th>Balance / status</th></tr></thead>
+        <tbody>${summaries.map(({student,index,summary}) => `
+          <tr><td>${escapeHtml(student.name)}<small>${escapeHtml([student.className,student.section,student.roll].filter(Boolean).join(" · "))}</small></td>
+          <td>₹${summary.billTotal.toLocaleString("en-IN",{maximumFractionDigits:2})}</td>
+          <td><input type="number" min="0" step="0.01" inputmode="decimal" aria-label="Payment received for ${escapeHtml(student.name)}" data-payment-index="${index}" value="${escapeHtml(student.paymentReceived || "0")}"></td>
+          <td><strong>₹${(summary.outstanding || summary.advance).toLocaleString("en-IN",{maximumFractionDigits:2})}</strong><small class="payment-status">${summary.status}${summary.advance ? " credit" : summary.outstanding ? " due" : ""}</small></td></tr>`).join("")}</tbody>
+      </table></div>`;
+    $("exportNextMonthBtn").disabled = false;
+  }
+  async function restoreCurrentMonthRecords() {
+    try {
+      const stored = await loadMonthlyRecords($("billingMonth").value);
+      if (!records.length && stored.length) {
+        records = stored;
+        showSamplePreview = false;
+        updateRemapImportedButton();
+        render();
+      }
+      renderPaymentManager();
+    } catch (error) {
+      console.warn("Student database could not be loaded:", error);
+      $("status").textContent = "Student database is unavailable. Imported records are kept for this session only.";
+    }
+  }
+  async function exportNextMonthWorkbook() {
+    if (!records.length || showSamplePreview) return;
+    try {
+      const XLSX = await loadXlsxLibrary();
+      const next = new Date(Number($("billingMonth").value.slice(0,4)), Number($("billingMonth").value.slice(5,7)), 1);
+      const nextMonth = `${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}`;
+      const rows = records.map(student => {
+        const summary = getPaymentSummary(student);
+        return {
+          name: student.name || "", fatherName: student.fatherName || "", class: student.className || "",
+          section: student.section || "", roll: student.roll || "", month: nextMonth,
+          tuition: student.tuition || "", transport: student.transport || "", generator: student.generator || "",
+          examination: student.examination || "", annual: student.annual || "",
+          previousDues: summary.outstanding ? summary.outstanding.toFixed(2) : "",
+          advanceCredit: summary.advance ? summary.advance.toFixed(2) : "",
+          concession: student.concession || "", paymentReceived: "0"
+        };
+      });
+      const sheet = XLSX.utils.json_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, "Next Month");
+      XLSX.writeFile(workbook, `student-fees-${nextMonth}.xlsx`);
+      $("status").textContent = `Next-month Excel exported for ${rows.length} students. Outstanding dues and advance credits were carried forward.`;
+    } catch (error) {
+      alert(error.message || "Could not export the next-month Excel file.");
+    }
+  }
+
   const $ = (id) => document.getElementById(id);
   const today = new Date();
   const toDateInput = (date) => {
@@ -433,6 +560,8 @@
     ["examination", "Examination Fee", ["examination", "examinationfee", "examfee"]],
     ["annual", "Annual Fee", ["annual", "annualcharge", "annualfee"]],
     ["previousDues", "Previous Dues", ["previousdues", "previousdue", "dues", "balance"]],
+    ["advanceCredit", "Advance Credit", ["advancecredit", "advance", "creditbalance"]],
+    ["paymentReceived", "Payment Received", ["paymentreceived", "payment", "amountpaid"]],
     ["concession", "Concession / Deduction", ["concession", "discount", "deduction", "feeconcession", "scholarship"]]
   ];
 
@@ -479,8 +608,8 @@
           className: get("className"), section: get("section"), roll: get("roll"),
           month: get("month"), tuition: get("tuition"), transport: get("transport"),
           generator: get("generator"), examination: get("examination"),
-          annual: get("annual"), previousDues: get("previousDues"),
-          concession: get("concession")
+          annual: get("annual"), previousDues: get("previousDues"), advanceCredit: get("advanceCredit"),
+          concession: get("concession"), paymentReceived: get("paymentReceived")
         };
       });
   }
@@ -547,7 +676,8 @@
     }, 0);
     const deductionText = String(student.concession ?? "").replace(/,/g, "").trim();
     const deduction = deductionText === "" ? 0 : Number(deductionText);
-    return Math.max(0, subtotal - (Number.isFinite(deduction) ? Math.max(0, deduction) : 0));
+    const advance = Number(String(student.advanceCredit ?? "").replace(/,/g, "").trim()) || 0;
+    return Math.max(0, subtotal - (Number.isFinite(deduction) ? Math.max(0, deduction) : 0) - Math.max(0, advance));
   }
 
   function amountInWordsIndian(value) {
@@ -603,7 +733,9 @@
     const deductionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
     const deductionValue = deductionRaw === "" ? 0 : Number(deductionRaw);
     const deduction = Number.isFinite(deductionValue) ? Math.max(0, deductionValue) : 0;
-    const total = subtotal === null ? null : Math.max(0, subtotal - deduction);
+    const advanceCreditRaw = String(student.advanceCredit ?? "").replace(/,/g, "").trim();
+    const advanceCredit = advanceCreditRaw === "" ? 0 : Math.max(0, Number(advanceCreditRaw) || 0);
+    const total = subtotal === null ? null : Math.max(0, subtotal - deduction - advanceCredit);
     const totalParts = total === null ? { rs: "", ps: "" } : money(total);
     const formatAmount = value => {
       if (value === "" || value === null || value === undefined) return "";
@@ -612,6 +744,7 @@
     };
     const subtotalDisplay = subtotal === null ? "" : "₹" + subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const deductionDisplay = deduction > 0 ? "₹" + deduction.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+    const advanceCreditDisplay = advanceCredit > 0 ? "₹" + advanceCredit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const feeRows = visibleFeeItems.map(([label, key], i) => {
       const rawValue = feeValue(key);
       const rawAmount = isProvided(key) ? Number(String(rawValue).replace(/,/g, "").trim()) : NaN;
@@ -671,12 +804,13 @@
         <thead><tr><th class="num">S.N</th><th class="particular">Particulars</th><th class="amount">Amount (₹)</th></tr></thead>
         <tbody>${feeRows}<tr class="flex-space"><td></td><td></td><td></td></tr></tbody>
         <tfoot>
-           ${deduction > 0 ? `
+           ${deduction > 0 || advanceCredit > 0 ? `
              <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-             <tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>
+             ${deduction > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>` : ""}
+             ${advanceCredit > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">ADVANCE CREDIT</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(advanceCreditDisplay) : ""}</td></tr>` : ""}
              <tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
            ` : `
-             <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && subtotal !== null ? escapeHtml(subtotalDisplay) : ""}</td></tr>
+             <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
            `}
          </tfoot>
       </table>
@@ -914,6 +1048,7 @@
       : `${displayRecords.length} bill(s) ready${requiredSkipNote}${zeroSkipNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
+    renderPaymentManager();
     const payloadStudent = displayRecords[0];
     const payload = buildUpiPaymentUri(payloadStudent, getStudentBillTotal(payloadStudent));
     $("upiGeneratedPayloadText").textContent = payload || "No QR payload is currently generated.";
@@ -1237,7 +1372,8 @@
           name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
           roll: get("roll"), month: get("month"), tuition: get("tuition"),
           transport: get("transport"), generator: get("generator"), examination: get("examination"),
-          annual: get("annual"), previousDues: get("previousDues"), concession: get("concession")
+          annual: get("annual"), previousDues: get("previousDues"), advanceCredit: get("advanceCredit"),
+          concession: get("concession"), paymentReceived: get("paymentReceived")
         });
       });
     }
@@ -1256,7 +1392,7 @@
       <div class="import-stat ${review.invalidRows.length ? "invalid" : ""}"><strong>${review.invalidRows.length}</strong><span>Skipped / invalid</span></div>`;
     const columns = [
       ["name", "Student name"], ["className", "Class"], ["roll", "Roll"],
-      ["month", "Month"], ["tuition", "Tuition"], ["transport", "Transport"]
+      ["month", "Month"], ["tuition", "Tuition"], ["transport", "Transport"], ["advanceCredit", "Advance credit"]
     ];
     const rows = review.validRecords.slice(0, 12);
     $("importReviewTable").innerHTML = `
@@ -1324,6 +1460,8 @@
         return;
       }
       records = pendingImportReview.validRecords;
+      records.forEach(student => { student.paymentReceived = String(student.paymentReceived || "0"); });
+      saveMonthlyRecords($("billingMonth").value, records).catch(error => console.error("Could not persist imported student records:", error));
       importedSourceSheets = cloneImportSheets(pendingImportSheets);
       importedSourceFileName = activeImportFileName || importedSourceFileName;
       showSamplePreview = false;
@@ -1333,7 +1471,8 @@
       closeImportWizard();
       updateRemapImportedButton();
       render();
-      $("status").textContent = `${importedCount} student record(s) ${wasRemapping ? "updated using the revised mapping" : "imported"}${skippedCount ? ` · ${skippedCount} row(s) skipped` : ""}.`;
+      renderPaymentManager();
+      $("status").textContent = `${importedCount} student record(s) ${wasRemapping ? "updated using the revised mapping" : "imported"}${skippedCount ? ` · ${skippedCount} row(s) skipped` : ""}. Saved in this browser.`;
     } catch (error) {
       $("importWizardError").textContent = error.message || "Could not import the selected data.";
     }
@@ -1709,6 +1848,23 @@
       printWindow.close();
     }
   });
+  $("paymentManager").addEventListener("input", event => {
+    const index = Number(event.target.dataset.paymentIndex);
+    if (!Number.isInteger(index) || !records[index]) return;
+    const value = String(event.target.value || "0");
+    if (value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0)) return;
+    records[index].paymentReceived = value;
+    saveMonthlyRecords($("billingMonth").value, records).catch(error => {
+      console.error("Could not save payment:", error);
+      $("status").textContent = "Payment could not be saved to browser storage.";
+    });
+    renderPaymentManager();
+  });
+  $("exportNextMonthBtn").addEventListener("click", exportNextMonthWorkbook);
+  $("billingMonth").addEventListener("change", () => {
+    saveAppSettings();
+    restoreCurrentMonthRecords();
+  });
   $("clearBtn").addEventListener("click", () => {
     records = [];
     importedSourceSheets = [];
@@ -1777,6 +1933,7 @@
     $(id)?.addEventListener("change", () => { saveAppSettings(); render(); });
   });
   hydrateUpiSettings();
+  restoreCurrentMonthRecords();
   $("upiPayloadMode").addEventListener("change", () => {
     updateUpiPayloadModeUI();
     persistUpiSettings();
