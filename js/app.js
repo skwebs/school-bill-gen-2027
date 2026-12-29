@@ -1783,7 +1783,7 @@
   });
   ["enableUpiQr", "upiIdInput", "upiPayeeInput", "upiQrSize", "upiIncludeAmount", "upiIncludePayee", "upiMerchantCode", "upiMode", "upiPurpose", "upiRefUrl", "upiExtraMeta", "upiIncludeReference", "upiIncludeStudent", "upiIncludeRoll", "upiIncludeMonth", "upiLabelMode", "upiQrLabel"].forEach(id => {
     if (id === "upiIdInput") $(id).addEventListener("input", updateUpiVpaHint);
-    $(id).addEventListener("change", persistUpiSettings);
+    $(id).addEventListener("change", () => { if (id === "upiLabelMode") updateUpiLabelModeUI(); persistUpiSettings(); });
   });
   $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
   $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
