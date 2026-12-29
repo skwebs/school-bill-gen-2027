@@ -666,6 +666,24 @@
     </article>`;
   }
 
+  let extraFeeUpdateTimer = 0;
+
+  function scheduleExtraFeeUpdate() {
+    if (extraFeeUpdateTimer) clearTimeout(extraFeeUpdateTimer);
+    extraFeeUpdateTimer = setTimeout(() => {
+      extraFeeUpdateTimer = 0;
+      saveAppSettings();
+      render();
+    }, 300);
+  }
+
+  function flushExtraFeeUpdate() {
+    if (extraFeeUpdateTimer) clearTimeout(extraFeeUpdateTimer);
+    extraFeeUpdateTimer = 0;
+    saveAppSettings();
+    render();
+  }
+
   function renderExtraFeeRows() {
     const container = $("extraFeeRows");
     container.innerHTML = extraFeeItems.map((item, index) => `
@@ -794,10 +812,42 @@
     })).filter(item => item.missing.length);
   }
 
+  let selectedClassFilter = "all";
+
+  function updateClassFilterOptions() {
+    const field = $("classFilterField");
+    const select = $("classFilter");
+    if (!field || !select) return;
+    const classValues = [...new Set(records
+      .map(student => String(student.className ?? "").trim())
+      .filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    if (selectedClassFilter !== "all" && !classValues.includes(selectedClassFilter)) {
+      selectedClassFilter = "all";
+    }
+    select.innerHTML = [
+      '<option value="all">All Classes</option>',
+      ...classValues.map(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        return option.outerHTML;
+      })
+    ].join("");
+    select.value = selectedClassFilter;
+    field.hidden = showSamplePreview || classValues.length < 2;
+    select.disabled = showSamplePreview || classValues.length < 2;
+  }
+
   function render() {
     updateBillsActionVisibility();
+    updateClassFilterOptions();
     const sampleCount = Math.min(6, Math.max(1, Number($("sampleCount").value) || 2));
-    const sourceRecords = showSamplePreview ? SAMPLE_RECORDS.slice(0, sampleCount) : records;
+    const sourceRecords = showSamplePreview
+      ? SAMPLE_RECORDS.slice(0, sampleCount)
+      : (selectedClassFilter === "all"
+        ? records
+        : records.filter(student => String(student.className ?? "").trim() === selectedClassFilter));
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
     const invalidStudents = new Set(lastRequiredFieldIssues.map(item => item.student));
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
@@ -1403,10 +1453,11 @@
           box-sizing:border-box !important;
         }
         .print-page .bill .bill-bottom-area.has-upi-qr {
-          flex-basis:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          min-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
-          max-height:calc(var(--upi-qr-size, 22mm) + 3mm) !important;
+          flex-basis:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          min-height:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          height:calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+          max-height:none !important;
+          overflow:visible !important;
         }
         .print-page .bill .bill-bottom-left {
           display:flex !important;
@@ -1478,12 +1529,28 @@
         .print-page .bill .bill-bottom-area > .upi-payment {
           position:static !important;
           display:flex !important;
-          flex:0 0 var(--upi-qr-size, 22mm) !important;
+          flex:0 0 auto !important;
           flex-direction:column !important;
+          align-items:center !important;
           align-self:flex-end !important;
+          gap:0.8mm !important;
           width:var(--upi-qr-size, 22mm) !important;
           max-width:var(--upi-qr-size, 22mm) !important;
+          min-width:0 !important;
+          height:auto !important;
+          overflow:visible !important;
           margin:0 !important;
+        }
+        .print-page .bill .bill-bottom-area > .upi-payment .upi-payment-label {
+          display:block !important;
+          flex:0 0 auto !important;
+          width:100% !important;
+          max-width:100% !important;
+          text-align:center !important;
+          white-space:normal !important;
+          overflow-wrap:anywhere !important;
+          font-size:6pt !important;
+          line-height:1.1 !important;
         }
         .print-page .bill .bill-bottom-area > .upi-payment .upi-payment-code {
           display:grid !important;
@@ -1653,15 +1720,22 @@
     const amountIndex = event.target.dataset.extraFeeAmount;
     if (labelIndex !== undefined) extraFeeItems[Number(labelIndex)].label = event.target.value;
     if (amountIndex !== undefined) extraFeeItems[Number(amountIndex)].amount = event.target.value;
-    saveAppSettings();
-    render();
+    if (labelIndex !== undefined || amountIndex !== undefined) scheduleExtraFeeUpdate();
+  });
+  $("extraFeeRows").addEventListener("change", event => {
+    if (event.target.dataset.extraFeeLabel !== undefined || event.target.dataset.extraFeeAmount !== undefined) {
+      flushExtraFeeUpdate();
+    }
   });
   $("extraFeeRows").addEventListener("click", event => {
     const index = event.target.dataset.removeExtraFee;
     if (index === undefined) return;
     extraFeeItems.splice(Number(index), 1);
     renderExtraFeeRows();
-    saveAppSettings();
+    flushExtraFeeUpdate();
+  });
+  $("classFilter")?.addEventListener("change", event => {
+    selectedClassFilter = event.target.value || "all";
     render();
   });
   $("sampleCount").addEventListener("change", () => { saveAppSettings(); render(); });
