@@ -1790,7 +1790,7 @@
   $("upiQrImageInput").addEventListener("change", async event => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    if (!/^image\\/(png|jpeg|webp)$/i.test(file.type)) {
+    if (!file.type || !["image/png", "image/jpeg", "image/webp"].includes(file.type.toLowerCase())) {
       $("upiImportStatus").textContent = "Unsupported image. Choose a PNG, JPG or WebP file.";
       event.target.value = "";
       return;
@@ -1817,7 +1817,7 @@
         }
         $("upiImportPayload").value = result.data;
         applyImportedUpiPayload();
-        $("upiImportStatus").textContent = "QR image decoded. " + ( /^upi:\\/\\/pay(?:\\?|$)/i.test(result.data) ? "UPI details imported." : "Decoded content loaded into the manual field.");
+        $("upiImportStatus").textContent = "QR image decoded. UPI details/content loaded into the manual field.";
       } catch (error) {
         $("upiImportStatus").textContent = "Could not read this image. Try another image file.";
       } finally {
