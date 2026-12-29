@@ -1930,3 +1930,29 @@
     line-height: 1.1 !important;
   }
 }
+
+
+/* Extra-large QR: keep its lower-right edge anchored and grow toward top-left. */
+.bill.has-upi-qr {
+  --upi-qr-size: 32mm;
+}
+.bill.has-upi-qr .bill-bottom-area {
+  min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment {
+  align-self: flex-end !important;
+  margin-left: auto !important;
+  margin-top: auto !important;
+}
+@media print {
+  .print-page .bill.has-upi-qr .bill-bottom-area {
+    min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    align-self: flex-end !important;
+    margin-left: auto !important;
+    margin-top: auto !important;
+  }
+}
