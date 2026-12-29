@@ -1669,3 +1669,36 @@ body {
 #upi-qr-section [hidden] {
   display: none !important;
 }
+
+
+/* School name appearance controls: isolated to School details settings. */
+#school-section .school-name-style-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px 12px;
+  grid-column:1 / -1;
+  min-width:0;
+}
+#school-section .school-name-style-grid .field {
+  display:grid;
+  align-content:start;
+  gap:5px;
+}
+#school-section #schoolNameColorInput {
+  width:100%;
+  min-height:36px;
+  padding:3px;
+  border:1px solid #d0d5dd;
+  border-radius:8px;
+  background:#fff;
+  cursor:pointer;
+}
+#school-section #schoolNameWeightInput {
+  width:100%;
+  min-height:36px;
+}
+@media(max-width:480px) {
+  #school-section .school-name-style-grid {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
