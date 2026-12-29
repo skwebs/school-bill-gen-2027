@@ -26,21 +26,7 @@
 
 </div>
 </div>
-</header><div class="app-shell"><section aria-label="Bill dates" class="global-bill-setup" id="globalBillSetup"><div class="bill-dates" id="billDates">
-<div class="field">
-<label for="billDate">Bill date</label>
-<input id="billDate" type="date"/>
-</div>
-<div class="field">
-<label for="billingMonth">Billing month</label>
-<input id="billingMonth" type="month"/>
-</div>
-<div class="field">
-<label for="dueDate">Payment deadline</label>
-<input id="dueDate" type="date"/>
-</div>
-
-</div></section><main class="app-workspace" id="appWorkspace"><section class="tab-panel" data-tab-panel="preview" id="tab-preview">
+</header><div class="app-shell"><div id="globalBillSetup" hidden><input id="billDate" type="date"/><input id="billingMonth" type="month"/><input id="dueDate" type="date"/></div><main class="app-workspace" id="appWorkspace"><section class="tab-panel" data-tab-panel="preview" id="tab-preview">
 <section class="control-section preview-control-section" id="preview-section">
 <div class="section-content preview-settings-content">
 <div class="preview-mode-control" role="group" aria-label="Preview bill mode">
@@ -83,6 +69,7 @@
 </div>
 <div class="import-secondary-actions">
 <button class="secondary" id="sampleBtn" type="button">Download CSV template</button>
+<button class="secondary" id="sampleXlsxBtn" type="button">Download Excel template</button>
 <button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
 <button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
 <span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
