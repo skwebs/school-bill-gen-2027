@@ -1862,3 +1862,71 @@
     overflow-wrap: anywhere !important;
   }
 }
+
+
+/* QR caption layout: reserve vertical room for the caption in preview and print. */
+.bill.has-upi-qr .bill-bottom-area {
+  height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.8mm !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  min-width: 0 !important;
+  max-width: var(--upi-qr-size, 22mm) !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-code {
+  flex: 0 0 var(--upi-qr-size, 22mm) !important;
+  width: var(--upi-qr-size, 22mm) !important;
+  height: var(--upi-qr-size, 22mm) !important;
+}
+.bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  font-size: 6pt !important;
+  line-height: 1.1 !important;
+}
+@media print {
+  .print-page .bill.has-upi-qr .bill-bottom-area {
+    height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    min-height: calc(var(--upi-qr-size, 22mm) + 5mm) !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment {
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    width: var(--upi-qr-size, 22mm) !important;
+    min-width: 0 !important;
+    max-width: var(--upi-qr-size, 22mm) !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .print-page .bill.has-upi-qr .bill-bottom-area > .upi-payment .upi-payment-label {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 6pt !important;
+    line-height: 1.1 !important;
+  }
+}
