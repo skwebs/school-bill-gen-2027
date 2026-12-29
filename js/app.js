@@ -261,6 +261,15 @@
     if (caption) caption.textContent = hasCustomLogo ? "Custom school logo" : "Default app icon";
   }
 
+  function syncSchoolNameColorPresets() {
+    const selectedColor = $("schoolNameColorInput").value.toLowerCase();
+    document.querySelectorAll(".school-name-color-preset").forEach(button => {
+      const selected = button.dataset.schoolNameColor.toLowerCase() === selectedColor;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
   function hydrateSchoolSettings() {
     $("schoolNameInput").value = schoolDetails.name;
     $("schoolAddressInput").value = schoolDetails.address;
@@ -268,6 +277,7 @@
     $("schoolWebsiteInput").value = schoolDetails.website;
     $("stretchSchoolName").checked = schoolDetails.stretchName !== false;
     $("schoolNameColorInput").value = /^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor;
+    syncSchoolNameColorPresets();
     $("schoolNameWeightInput").value = ["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight;
     updateSchoolLogoPreview();
   }
@@ -934,6 +944,14 @@
   }
 
   hydrateSchoolSettings();
+  document.querySelectorAll(".school-name-color-preset").forEach(button => {
+    button.addEventListener("click", () => {
+      $("schoolNameColorInput").value = button.dataset.schoolNameColor;
+      syncSchoolNameColorPresets();
+      saveSchoolDetails();
+    });
+  });
+  $("schoolNameColorInput").addEventListener("input", syncSchoolNameColorPresets);
   let schoolDetailsInputTimer = 0;
   ["schoolNameInput", "schoolNameColorInput", "schoolNameWeightInput", "schoolAddressInput", "schoolEmailInput", "schoolWebsiteInput", "stretchSchoolName"].forEach(id => {
     const field = $(id);
