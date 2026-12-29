@@ -15,7 +15,7 @@
 <title>School Bill Generator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet"/>
 <link data-purpose="Core styles" href="./css/base.css" rel="stylesheet"/><link data-purpose="Bill and print layout" href="./css/bill-layout.css" rel="stylesheet"/><link data-purpose="Application components" href="./css/components.css" rel="stylesheet"/></head>
 <body>
 <header class="app-header">
@@ -145,6 +145,20 @@
 <div class="field school-name-field">
 <label for="schoolNameInput">School name</label>
 <input id="schoolNameInput" maxlength="90" type="text" value="Demo School"/>
+</div>
+<div class="school-name-style-grid">
+<div class="field">
+<label for="schoolNameColorInput">School name colour</label>
+<input id="schoolNameColorInput" type="color" value="#c21807"/>
+</div>
+<div class="field">
+<label for="schoolNameWeightInput">School name font weight</label>
+<select id="schoolNameWeightInput">
+<option value="400">Normal</option>
+<option value="600">Semi-bold</option>
+<option selected="" value="700">Bold</option>
+</select>
+</div>
 </div>
 <div class="field">
 <label for="schoolAddressInput">School address</label>
