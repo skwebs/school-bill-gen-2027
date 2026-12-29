@@ -1,4 +1,4 @@
-const CACHE_NAME = "school-bill-generator-v67";
+const CACHE_NAME = "school-bill-generator-v68";
 const APP_SHELL = [
   "./",
   "./index.html",
