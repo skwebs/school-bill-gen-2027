@@ -1581,3 +1581,32 @@ body {
 #tab-import label.file-button:active {
   color: #fff !important;
 }
+
+
+/* UPI payload preview: contain long payment URIs without horizontal overflow. */
+#upi-qr-section #upiGeneratedPayloadText {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin:8px 0;
+  padding:10px 12px;
+  border:1px solid #cbd5e1;
+  border-radius:9px;
+  background:#f8fafc;
+  color:#243247;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  overflow-x:auto;
+  user-select:text;
+}
+#upi-qr-section #upiQrImageInput {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
