@@ -1763,17 +1763,47 @@
     showSamplePreview = false;
     render();
   });
+  const STUDENT_TEMPLATE_HEADERS = [
+    "name", "class", "section", "roll", "month", "tuition", "transport",
+    "generator", "examination", "annual", "previousDues", "concession"
+  ];
+  const STUDENT_TEMPLATE_ROWS = [
+    ["Aarav Kumar", 5, "A", 12, "October", 800, 300, 50, 100, 0, 0, 100],
+    ["Ananya Singh", 6, "B", 8, "October", 900, 0, 50, 100, 500, 200, 0]
+  ];
+
   $("sampleBtn").addEventListener("click", () => {
-    const csv = [
-      "name,class,roll,month,tuition,transport,generator,examination,annual,previousDues",
-      '"Aarav Kumar",5,12,October,800,300,50,100,0,0',
-      '"Ananya Singh",6,8,October,900,0,50,100,500,200'
+    const csv = [STUDENT_TEMPLATE_HEADERS.join(","),
+      ...STUDENT_TEMPLATE_ROWS.map(row => row.map(value => {
+        const text = String(value ?? "");
+        return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+      }).join(","))
     ].join("\r\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "demand-bill-template.csv"; a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $("sampleXlsxBtn")?.addEventListener("click", async () => {
+    const button = $("sampleXlsxBtn");
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing Excel…";
+    try {
+      const XLSX = await loadXlsxLibrary();
+      const worksheet = XLSX.utils.aoa_to_sheet([STUDENT_TEMPLATE_HEADERS, ...STUDENT_TEMPLATE_ROWS]);
+      worksheet["!cols"] = STUDENT_TEMPLATE_HEADERS.map(header => ({ wch: Math.max(13, header.length + 2) }));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Student Bills");
+      XLSX.writeFile(workbook, "demand-bill-template.xlsx");
+    } catch (error) {
+      alert(error?.message || "Could not create the Excel template.");
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
   });
   hydrateAppSettings();
   renderExtraFeeRows();
