@@ -24,7 +24,7 @@
     includeAmount: false, includePayee: false, includeReference: false,
     includeStudent: false, includeRoll: false, includeMonth: false,
     merchantCode: "", mode: "", purpose: "", refUrl: "", extraMeta: "",
-    showLabel: false, labelText: "Scan to Pay"
+    showLabel: false, labelMode: "none", labelText: "Scan to Pay", currency: "INR", importedParams: []
   };
   let upiSettings = (() => {
     try {
@@ -36,7 +36,7 @@
     upiSettings = {
       enabled: $("enableUpiQr").checked,
       payloadMode: $("upiPayloadMode").value === "custom" ? "custom" : "generated",
-      customContent: $("upiCustomContent").value,
+      customContent: $("upiImportPayload").value.trim(),
       upiId: $("upiIdInput").value.trim(),
       payeeName: $("upiPayeeInput").value.trim(),
       qrSize: $("upiQrSize").value,
@@ -51,7 +51,8 @@
       purpose: $("upiPurpose").value.trim(),
       refUrl: $("upiRefUrl").value.trim(),
       extraMeta: $("upiExtraMeta").value.trim(),
-      showLabel: $("upiShowLabel").checked,
+      showLabel: $("upiLabelMode").value !== "none",
+      labelMode: $("upiLabelMode").value,
       labelText: $("upiQrLabel").value.trim() || "Scan to Pay"
     };
     try { localStorage.setItem(UPI_SETTINGS_KEY, JSON.stringify(upiSettings)); }
@@ -61,7 +62,9 @@
   function hydrateUpiSettings() {
     $("enableUpiQr").checked = Boolean(upiSettings.enabled);
     $("upiPayloadMode").value = upiSettings.payloadMode === "custom" ? "custom" : "generated";
-    $("upiCustomContent").value = upiSettings.customContent || "";
+    $("upiImportPayload").value = upiSettings.customContent || "";
+    $("upiLabelMode").value = ["vpa","custom","none","amount"].includes(upiSettings.labelMode) ? upiSettings.labelMode : (upiSettings.showLabel ? "custom" : "none");
+    $("upiQrLabel").value = upiSettings.labelText || "Scan to Pay";
     updateUpiPayloadModeUI();
     $("upiIdInput").value = upiSettings.upiId || "";
     $("upiPayeeInput").value = upiSettings.payeeName || "";
@@ -77,16 +80,37 @@
     $("upiPurpose").value = upiSettings.purpose || "";
     $("upiRefUrl").value = upiSettings.refUrl || "";
     $("upiExtraMeta").value = upiSettings.extraMeta || "";
-    $("upiShowLabel").checked = upiSettings.showLabel === true;
-    $("upiQrLabel").value = upiSettings.labelText || "Scan to Pay";
-    $("upiQrLabel").disabled = !$("upiShowLabel").checked;
     updateUpiVpaHint();
+    updateUpiLabelModeUI();
   }
   function updateUpiPayloadModeUI() {
     const singleQrMode = $("upiPayloadMode").value === "custom";
     $("upiGeneratedSettings").hidden = singleQrMode;
     $("upiCustomSettings").hidden = !singleQrMode;
+    updateUpiLabelModeUI();
   }
+  function updateUpiLabelModeUI() {
+    const option = $("upiLabelMode").querySelector('option[value="amount"]');
+    if (option) option.hidden = $("upiPayloadMode").value !== "generated";
+    if ($("upiPayloadMode").value !== "generated" && $("upiLabelMode").value === "amount") $("upiLabelMode").value = "vpa";
+    $("upiQrLabel").disabled = $("upiLabelMode").value !== "custom";
+  }
+
+  function applyImportedUpiPayload() {
+    const raw = $("upiImportPayload").value.trim();
+    if (!raw) return;
+    if (!/^upi:\/\/pay(?:\?|$)/i.test(raw)) { $("upiImportStatus").textContent = "Saved as static QR content; Dynamic mode requires a UPI payment URI."; upiSettings.customContent = raw; persistUpiSettings(); return; }
+    let parsed; try { parsed = new URL(raw); } catch (_) { $("upiImportStatus").textContent = "Invalid UPI payment string."; return; }
+    const p = parsed.searchParams, vpa = p.get("pa") || "";
+    if (!isValidUpiVpa(vpa)) { $("upiImportStatus").textContent = "VPA (pa) is missing or invalid."; return; }
+    [["upiIdInput",vpa],["upiPayeeInput",p.get("pn")],["upiMerchantCode",p.get("mc")],["upiMode",p.get("mode")],["upiPurpose",p.get("purpose")],["upiRefUrl",p.get("url") || p.get("refUrl")],["upiExtraMeta",p.get("x_meta")]].forEach(([id,value]) => { if (value) $(id).value = value; });
+    upiSettings.currency = p.get("cu") || "INR";
+    upiSettings.importedParams = Array.from(p.entries()).filter(([key]) => !["pa","pn","mc","mode","purpose","url","refUrl","x_meta","cu","am","tn","tr"].includes(key));
+    $("upiIncludePayee").checked = Boolean(p.get("pn")); $("upiIncludeAmount").checked = true;
+    $("upiImportStatus").textContent = "UPI details detected and imported. Static keeps the original string; Dynamic uses the imported settings.";
+    upiSettings.customContent = raw; persistUpiSettings(); updateUpiVpaHint();
+  }
+
   function isValidUpiVpa(value) {
     const vpa = String(value || "").trim();
     if (vpa.length < 5 || vpa.length > 100 || /\s/.test(vpa)) return false;
@@ -136,7 +160,7 @@
     const payee = String(upiSettings.payeeName || "").trim() || schoolDetails.name || "School";
     if (upiSettings.includePayee !== false) addParam("pn", payee);
     if (upiSettings.includeAmount !== false) addParam("am", amount.toFixed(2));
-    addParam("cu", "INR");
+    addParam("cu", String(upiSettings.currency || "INR").trim() || "INR");
 
     // Merchant-specific fields are optional. Keep them out of personal QR payloads
     // unless the user explicitly configures them for the receiving PSP/bank.
@@ -151,6 +175,8 @@
       } catch (_) { /* Ignore malformed optional reference URLs. */ }
     }
     addParam("x_meta", String(upiSettings.extraMeta || "").trim());
+    const usedKeys = new Set(params.map(item => item.slice(0, item.indexOf("="))));
+    (upiSettings.importedParams || []).forEach(([key,value]) => { if (key && !usedKeys.has(key) && value !== "") addParam(key,value); });
 
     const note = [];
     if (upiSettings.includeStudent !== false && student.name) note.push(student.name);
@@ -178,11 +204,11 @@
   }
 
   function buildUpiQrCaption(total) {
-    const caption = String(upiSettings.labelText || "Scan to Pay").trim() || "Scan to Pay";
-    // A shared custom QR can contain arbitrary content; do not infer or append a bill amount.
-    if (upiSettings.payloadMode === "custom" || upiSettings.includeAmount === false) return escapeHtml(caption);
-    const formattedAmount = Number(total).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-    return `${escapeHtml(caption)} <strong class="dynamic-value">₹${formattedAmount}</strong>`;
+    const mode = upiSettings.labelMode || (upiSettings.showLabel ? "custom" : "none");
+    if (mode === "none") return "";
+    if (mode === "vpa") return escapeHtml(String(upiSettings.upiId || "").trim());
+    if (mode === "amount" && upiSettings.payloadMode === "generated") return Number.isFinite(total) ? '<strong class="dynamic-value">₹' + Number(total).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + '</strong>' : "";
+    return escapeHtml(String(upiSettings.labelText || "Scan to Pay").trim() || "Scan to Pay");
   }
 
   function renderUpiQrCodes() {
@@ -601,7 +627,7 @@
       .map(value => String(value || "").trim())
       .filter(Boolean)
       .join("/");
-    const upiUri = total !== null && total > 0 ? buildUpiPaymentUri(student, total) : "";
+    const upiUri = upiSettings.enabled && (upiSettings.payloadMode === "custom" ? Boolean(String(upiSettings.customContent || "").trim()) : total !== null && total > 0) ? buildUpiPaymentUri(student, total) : "";
     const qrSizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const qrSize = qrSizeMap[upiSettings.qrSize] || 22;
     const amountWords = total === null ? "" : amountInWordsIndian(total);
@@ -1748,11 +1774,13 @@
     updateUpiPayloadModeUI();
     persistUpiSettings();
   });
-  ["enableUpiQr", "upiCustomContent", "upiIdInput", "upiPayeeInput", "upiQrSize", "upiIncludeAmount", "upiIncludePayee", "upiMerchantCode", "upiMode", "upiPurpose", "upiRefUrl", "upiExtraMeta", "upiIncludeReference", "upiIncludeStudent", "upiIncludeRoll", "upiIncludeMonth", "upiShowLabel", "upiQrLabel"].forEach(id => {
+  ["enableUpiQr", "upiIdInput", "upiPayeeInput", "upiQrSize", "upiIncludeAmount", "upiIncludePayee", "upiMerchantCode", "upiMode", "upiPurpose", "upiRefUrl", "upiExtraMeta", "upiIncludeReference", "upiIncludeStudent", "upiIncludeRoll", "upiIncludeMonth", "upiLabelMode", "upiQrLabel"].forEach(id => {
     if (id === "upiIdInput") $(id).addEventListener("input", updateUpiVpaHint);
-    if (id === "upiShowLabel") $(id).addEventListener("change", () => { $("upiQrLabel").disabled = !$("upiShowLabel").checked; });
     $(id).addEventListener("change", persistUpiSettings);
   });
+  $("upiPayloadMode").addEventListener("change", () => { updateUpiPayloadModeUI(); persistUpiSettings(); });
+  $("upiImportPayload").addEventListener("change", applyImportedUpiPayload);
+  $("upiImportPayload").addEventListener("paste", () => setTimeout(applyImportedUpiPayload, 0));
   $("previewDemoBtn").addEventListener("click", () => {
     if (showSamplePreview) return;
     showSamplePreview = true;
