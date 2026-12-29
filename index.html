@@ -256,7 +256,13 @@
 <div class="field toggle-field"><input id="upiIncludeMonth" type="checkbox"/><label for="upiIncludeMonth">Include billing month in payment note</label></div>
 <small class="settings-note">The amount, payee name and bill reference can be included or omitted from the UPI payment request. Scanning does not confirm that payment was received. Verify the UPI ID with the receiving bank before publishing bills.</small>
 </div>
-<div hidden="" id="upiCustomSettings"></div></div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
+<div hidden="" id="upiCustomSettings"></div>
+<div class="settings-subheading">Generated payment payload</div>
+<small class="settings-note" id="upiGeneratedPayloadStudent">Final payload for the first visible bill.</small>
+<pre id="upiGeneratedPayloadText">No QR payload is currently generated.</pre>
+<button class="secondary" id="copyUpiGeneratedPayloadBtn" type="button">Copy generated payload</button>
+<small class="settings-note" id="upiGeneratedPayloadStatus" aria-live="polite"></small>
+</div></details></section></main><footer class="print-action-bar"><div class="primary-actions">
 <button aria-label="Print / Save PDF" disabled="" id="printBtn" title="Print / Save PDF" type="button">
 <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
 </button>
