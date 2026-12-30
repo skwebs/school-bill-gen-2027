@@ -1500,7 +1500,7 @@
         @page { size: A4 portrait; margin: 0; }
         html, body { margin: 0 !important; padding: 0 !important; width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
         body { display: block !important; }
-        .print-preview-scroll { width:100%; min-width:0; overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
+        .print-preview-scroll { width:100%; min-width:0; overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y pinch-zoom; }
         @media screen {
           html, body { width:100% !important; min-width:0 !important; max-width:100% !important; overflow-x:hidden !important; }
           .print-preview-scroll { width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
