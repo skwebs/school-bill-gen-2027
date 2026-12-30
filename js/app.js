@@ -948,7 +948,14 @@
       const selectedUpload = uploadedBillFonts.find(font => font.id === savedAppSettings.uploadedBillFontId);
       if (selectedUpload) activateUploadedBillFont(selectedUpload);
       else if (savedAppSettings.googleFontCssUrl) await loadGoogleFontCss(savedAppSettings.googleFontCssUrl, false);
-      else applyBillFontFamily(savedAppSettings.billFontFamily || "DemandSans");
+      else {
+        const family = savedAppSettings.billFontFamily || "DemandSans";
+        applyBillFontFamily(family);
+        const familyControl = $("billFontFamily");
+        if (familyControl && Array.from(familyControl.options).some(option => option.value === family)) {
+          familyControl.value = family;
+        }
+      }
     } catch (error) {
       console.warn("Could not initialize custom bill fonts:", error);
       const status = $("googleFontStatus");
@@ -1017,6 +1024,7 @@
     });
     applyStaticTextColor(savedAppSettings.staticTextColor || "#526174");
     applyBillFontWeight(savedAppSettings.billFontWeight || "600");
+    if ($("googleFontCssUrl")) $("googleFontCssUrl").value = savedAppSettings.googleFontCssUrl || "";
     const copyTextField = $("copyDesignationTextField");
     if (copyTextField) copyTextField.hidden = !Boolean(savedAppSettings.showCopyDesignation);
   }
