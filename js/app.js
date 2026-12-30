@@ -1705,7 +1705,8 @@
           /* The application's copied print CSS hides every direct body child
              except #pages. Our isolated print document uses .print-page
              wrappers, so explicitly keep those wrappers in the print tree. */
-          html body > section.print-page:not(#pages):not(#importWizard) {
+          html body > section.print-page:not(#pages):not(#importWizard),
+          html body > .print-preview-scroll > section.print-page:not(#pages):not(#importWizard) {
             display: block !important; visibility: visible !important;
           }
           .print-page { margin: 0 !important; box-shadow: none !important; }
