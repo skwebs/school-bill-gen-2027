@@ -73,6 +73,13 @@
 <button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
 <button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
 <span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
+<div class="import-processing" id="importProcessing" hidden role="status" aria-live="polite" aria-atomic="true">
+  <span class="import-processing-spinner" aria-hidden="true"></span>
+  <div class="import-processing-copy">
+    <strong id="importProcessingTitle">Processing file</strong>
+    <small id="importProcessingDetail">Please wait.</small>
+  </div>
+</div>
 <div class="hint">
     Excel/CSV headers: name, class, roll, month, tuition, transport, generator, examination, annual, previousDues.
     Choose one or more worksheets during import (internet is required to load the Excel reader on first use). Amounts are in rupees. Four bills are placed on each A4 portrait page.
