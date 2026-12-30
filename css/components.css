@@ -1745,3 +1745,51 @@ body {
   outline:2px solid #111827;
   outline-offset:2px;
 }
+
+
+/* Excel/CSV import processing feedback. */
+#tab-import .import-processing {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top:10px;
+  padding:10px 12px;
+  border:1px solid #cbd9e8;
+  border-radius:9px;
+  background:#f5f9ff;
+  color:#243b53;
+}
+#tab-import .import-processing[hidden] { display:none !important; }
+#tab-import .import-processing-spinner {
+  flex:0 0 18px;
+  width:18px;
+  height:18px;
+  border:2px solid #c7d7e8;
+  border-top-color:#2563a6;
+  border-radius:50%;
+  animation:import-processing-spin .8s linear infinite;
+}
+#tab-import .import-processing-copy {
+  display:grid;
+  gap:2px;
+  min-width:0;
+}
+#tab-import .import-processing-copy strong {
+  font-size:12px;
+  line-height:1.35;
+}
+#tab-import .import-processing-copy small {
+  color:#526579;
+  font-size:11px;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+#tab-import .import-processing[data-state="error"] {
+  border-color:#e5b8b8;
+  background:#fff7f7;
+  color:#8a2525;
+}
+#tab-import .import-processing[data-state="error"] .import-processing-spinner {
+  display:none;
+}
+@keyframes import-processing-spin { to { transform:rotate(360deg); } }

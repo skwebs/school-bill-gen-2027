@@ -522,6 +522,31 @@
     rows[0][0] = String(rows[0][0] ?? "").replace(/^\uFEFF/, "");
     return rows;
   }
+  function setImportProcessing(title, detail) {
+    const panel = $("importProcessing");
+    if (!panel) return;
+    $("importProcessingTitle").textContent = title;
+    $("importProcessingDetail").textContent = detail || "";
+    panel.hidden = false;
+    panel.dataset.state = "working";
+  }
+  function finishImportProcessing(message) {
+    const panel = $("importProcessing");
+    if (!panel) return;
+    $("importProcessingTitle").textContent = "Import failed";
+    $("importProcessingDetail").textContent = message || "The selected file could not be processed.";
+    panel.dataset.state = "error";
+  }
+  function clearImportProcessing() {
+    const panel = $("importProcessing");
+    if (panel) {
+      panel.hidden = true;
+      delete panel.dataset.state;
+    }
+  }
+  function nextPaint() {
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+  }
   async function loadXlsxLibrary() {
     if (window.XLSX) return window.XLSX;
     if (window.__xlsxLoading) return window.__xlsxLoading;
@@ -540,8 +565,14 @@
     return window.__xlsxLoading;
   }
   async function parseExcel(file) {
+    setImportProcessing("Loading Excel reader", "Checking the spreadsheet parser.");
+    await nextPaint();
     const XLSX = await loadXlsxLibrary();
+    setImportProcessing("Reading Excel file", "Loading workbook data into memory.");
+    await nextPaint();
     const buffer = await file.arrayBuffer();
+    setImportProcessing("Processing worksheets", "Reading worksheet rows and removing empty rows.");
+    await nextPaint();
     const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
     if (!workbook.SheetNames?.length) throw new Error("The Excel workbook does not contain any worksheets.");
     return workbook.SheetNames.map(name => ({
@@ -1229,13 +1260,14 @@
     }
   });
 
-  function buildImportReview() {
+  async function buildImportReview() {
     const selected = pendingImportSheets.filter(sheet => sheet.selected);
     if (!selected.length) throw new Error("Select at least one worksheet to review.");
 
     const validRecords = [];
     const invalidRows = [];
     let sourceRows = 0;
+    let processedRows = 0;
     const unmappedNameSheets = selected
       .filter(sheet => !Number.isInteger(Number(sheet.mapping.name)) || Number(sheet.mapping.name) < 0)
       .map(sheet => sheet.name);
@@ -1245,10 +1277,10 @@
     }
 
     for (const sheet of selected) {
-      const headers = sheet.rows[sheet.headerIndex] || [];
       const rows = sheet.rows.slice(sheet.headerIndex + 1);
-      rows.forEach((row, rowIndex) => {
-        if (!row.some(value => String(value ?? "").trim() !== "")) return;
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        if (!row.some(value => String(value ?? "").trim() !== "")) continue;
         sourceRows++;
         const get = field => {
           const col = Number(sheet.mapping[field]);
@@ -1257,15 +1289,20 @@
         const name = get("name");
         if (!name) {
           invalidRows.push({ sheet: sheet.name, row: sheet.headerIndex + rowIndex + 2, reason: "Student Name is blank" });
-          return;
+        } else {
+          validRecords.push({
+            name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
+            roll: get("roll"), month: get("month"), tuition: get("tuition"),
+            transport: get("transport"), generator: get("generator"), examination: get("examination"),
+            annual: get("annual"), previousDues: get("previousDues"), concession: get("concession")
+          });
         }
-        validRecords.push({
-          name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
-          roll: get("roll"), month: get("month"), tuition: get("tuition"),
-          transport: get("transport"), generator: get("generator"), examination: get("examination"),
-          annual: get("annual"), previousDues: get("previousDues"), concession: get("concession")
-        });
-      });
+        processedRows++;
+        if (processedRows % 400 === 0) {
+          setImportProcessing("Preparing import review", `Checked ${processedRows.toLocaleString("en-IN")} rows so far.`);
+          await nextPaint();
+        }
+      }
     }
 
     if (!sourceRows) throw new Error("No student data rows were found below the selected headers.");
@@ -1327,17 +1364,24 @@
   $("importWizard").addEventListener("click", event => {
     if (event.target === $("importWizard")) closeImportWizard();
   });
-  $("importContinue").addEventListener("click", () => {
+  $("importContinue").addEventListener("click", async () => {
+    $("importContinue").disabled = true;
     try {
-      pendingImportReview = buildImportReview();
+      setImportProcessing("Preparing import review", "Validating mapped student rows.");
+      await nextPaint();
+      pendingImportReview = await buildImportReview();
       renderImportReview();
       setImportWizardStep("review");
+      clearImportProcessing();
     } catch (error) {
+      clearImportProcessing();
       $("importWizardError").textContent = error.message || "Please check the import settings.";
+    } finally {
+      $("importContinue").disabled = false;
     }
   });
   $("importBack").addEventListener("click", () => setImportWizardStep("configure"));
-  $("importConfirm").addEventListener("click", () => {
+  $("importConfirm").addEventListener("click", async () => {
     try {
       if (!pendingImportReview?.validRecords?.length) throw new Error("There are no valid records to import.");
       const replaceExisting = records.length > 0;
@@ -1349,6 +1393,8 @@
       )) {
         return;
       }
+      setImportProcessing("Importing student records", "Saving the mapped records and preparing bill previews.");
+      await nextPaint();
       records = pendingImportReview.validRecords;
       importedSourceSheets = cloneImportSheets(pendingImportSheets);
       importedSourceFileName = activeImportFileName || importedSourceFileName;
@@ -1356,11 +1402,13 @@
       const importedCount = records.length;
       const skippedCount = pendingImportReview.invalidRows.length;
       const wasRemapping = isRemappingImportedSource;
-      closeImportWizard();
       updateRemapImportedButton();
       render();
       $("status").textContent = `${importedCount} student record(s) ${wasRemapping ? "updated using the revised mapping" : "imported"}${skippedCount ? ` · ${skippedCount} row(s) skipped` : ""}.`;
+      closeImportWizard();
+      clearImportProcessing();
     } catch (error) {
+      clearImportProcessing();
       $("importWizardError").textContent = error.message || "Could not import the selected data.";
     }
   });
@@ -1370,12 +1418,24 @@
     if (!file) return;
     try {
       const extension = file.name.split(".").pop().toLowerCase();
-      const sheets = extension === "csv"
-        ? [{ name: "CSV data", rows: parseCsvRows(await file.text()) }]
-        : await parseExcel(file);
+      let sheets;
+      if (extension === "csv") {
+        setImportProcessing("Reading CSV file", "Loading the selected file.");
+        await nextPaint();
+        const csvText = await file.text();
+        setImportProcessing("Processing CSV rows", "Parsing rows and preparing the import wizard.");
+        await nextPaint();
+        sheets = [{ name: "CSV data", rows: parseCsvRows(csvText) }];
+      } else {
+        sheets = await parseExcel(file);
+      }
       if (!sheets.length) throw new Error("No worksheet data was found in the selected file.");
+      setImportProcessing("Opening import setup", "Preparing worksheet selection and field mapping.");
+      await nextPaint();
       openImportWizard(sheets, file.name);
+      clearImportProcessing();
     } catch (error) {
+      finishImportProcessing(error.message || "Could not read this file.");
       alert(error.message || "Could not read this file.");
     } finally { event.target.value = ""; }
   });
@@ -1405,7 +1465,7 @@
     try {
       const printDoc = printWindow.document;
       printDoc.open();
-      printDoc.write("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Demand Bills</title></head><body></body></html>");
+      printDoc.write("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes\"><title>Demand Bills</title></head><body><main class=\"print-preview-scroll\" aria-label=\"Scrollable A4 bill preview\"></main></body></html>");
       printDoc.close();
       printDoc.documentElement.style.setProperty(
         "--bill-static-text-setting",
@@ -1440,6 +1500,16 @@
         @page { size: A4 portrait; margin: 0; }
         html, body { margin: 0 !important; padding: 0 !important; width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
         body { display: block !important; }
+        .print-preview-scroll { width:100%; min-width:0; overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y pinch-zoom; }
+        @media screen {
+          html, body { width:100% !important; min-width:0 !important; max-width:100% !important; overflow-x:hidden !important; }
+          .print-preview-scroll { width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+          .print-page { margin:12px 0 !important; }
+        }
+        @media print {
+          html, body { width:210mm !important; min-width:210mm !important; max-width:none !important; overflow:visible !important; }
+          .print-preview-scroll { width:auto !important; overflow:visible !important; }
+        }
         .print-page {
           display: block !important; position: relative !important;
           width: 210mm !important; height: 297mm !important;
@@ -1635,7 +1705,8 @@
           /* The application's copied print CSS hides every direct body child
              except #pages. Our isolated print document uses .print-page
              wrappers, so explicitly keep those wrappers in the print tree. */
-          html body > section.print-page:not(#pages):not(#importWizard) {
+          html body > section.print-page:not(#pages):not(#importWizard),
+          html body > .print-preview-scroll > section.print-page:not(#pages):not(#importWizard) {
             display: block !important; visibility: visible !important;
           }
           .print-page { margin: 0 !important; box-shadow: none !important; }
@@ -1667,6 +1738,7 @@
       `;
       printDoc.head.appendChild(printBandFix);
 
+      const previewScroller = printDoc.querySelector(".print-preview-scroll");
       sourcePages.forEach((sourcePage, index) => {
         const wrapper = printDoc.createElement("section");
         wrapper.className = "print-page";
@@ -1710,7 +1782,7 @@
         });
 
         wrapper.appendChild(clonedPage);
-        printDoc.body.appendChild(wrapper);
+        previewScroller.appendChild(wrapper);
       });
 
       // Wait for fonts and all bill images before opening Android's print UI.
