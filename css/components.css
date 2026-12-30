@@ -1832,3 +1832,7 @@ body {
   #advanced-output-section .bill-font-settings { grid-template-columns:minmax(0,1fr); }
   #advanced-output-section .bill-font-settings > * { grid-column:1 / -1; }
 }
+
+
+/* Keep school-name typography controls independent from bill content typography. */
+#school-section #schoolNameFontFamilyInput { width:100%; min-height:36px; }

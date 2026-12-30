@@ -9,6 +9,7 @@
     logo: "",
     stretchName: true,
     nameColor: "#c21807",
+    nameFontFamily: "Archivo",
     nameFontWeight: "700"
   };
   function loadSchoolDetails() {
@@ -241,6 +242,7 @@
       logo: schoolDetails.logo || "",
       stretchName: $("stretchSchoolName").checked,
       nameColor: /^#[0-9a-f]{6}$/i.test($("schoolNameColorInput").value) ? $("schoolNameColorInput").value : DEFAULT_SCHOOL_DETAILS.nameColor,
+      nameFontFamily: ["Archivo", "DemandHeading", "DemandSans", "Georgia", "Times New Roman", "Arial", "Verdana", "Trebuchet MS"].includes($("schoolNameFontFamilyInput").value) ? $("schoolNameFontFamilyInput").value : DEFAULT_SCHOOL_DETAILS.nameFontFamily,
       nameFontWeight: ["400", "600", "700"].includes($("schoolNameWeightInput").value) ? $("schoolNameWeightInput").value : DEFAULT_SCHOOL_DETAILS.nameFontWeight
     };
     try {
@@ -277,6 +279,7 @@
     $("schoolWebsiteInput").value = schoolDetails.website;
     $("stretchSchoolName").checked = schoolDetails.stretchName !== false;
     $("schoolNameColorInput").value = /^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor;
+    $("schoolNameFontFamilyInput").value = ["Archivo", "DemandHeading", "DemandSans", "Georgia", "Times New Roman", "Arial", "Verdana", "Trebuchet MS"].includes(schoolDetails.nameFontFamily) ? schoolDetails.nameFontFamily : DEFAULT_SCHOOL_DETAILS.nameFontFamily;
     syncSchoolNameColorPresets();
     $("schoolNameWeightInput").value = ["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight;
     updateSchoolLogoPreview();
@@ -686,7 +689,7 @@
           <div class="redesign-top-document-title"><strong>DEMAND BILL</strong></div>
           <div class="school-name">
             <svg class="school-name-svg" viewBox="0 0 650 68" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(schoolDetails.name)}">
-              <text class="school-name-svg-text" x="325" y="37" text-anchor="middle" dominant-baseline="middle" font-family="Archivo, Arial, sans-serif" font-size="53" fill="${escapeHtml(/^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor)}" font-weight="${escapeHtml(["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight)}" textLength="634" lengthAdjust="spacingAndGlyphs">${escapeHtml(String(schoolDetails.name || '').trim().toUpperCase())}</text>
+              <text class="school-name-svg-text" x="325" y="37" text-anchor="middle" dominant-baseline="middle" font-family="${escapeHtml(schoolDetails.nameFontFamily || DEFAULT_SCHOOL_DETAILS.nameFontFamily)}, Arial, sans-serif" font-size="53" fill="${escapeHtml(/^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor)}" font-weight="${escapeHtml(["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight)}" textLength="634" lengthAdjust="spacingAndGlyphs">${escapeHtml(String(schoolDetails.name || '').trim().toUpperCase())}</text>
             </svg>
           </div>
           <div class="school-place">${escapeHtml(schoolDetails.address)}</div>
@@ -882,11 +885,16 @@
     return true;
   }
 
-  function parseGoogleFontFamily(url) {
+  function parseGoogleFontFamilies(url) {
     const parsed = new URL(url);
-    const familyParam = parsed.searchParams.get("family") || "";
-    const family = familyParam.split(":")[0].replace(/\+/g, " ").trim();
-    return safeFontFamilyName(family);
+    return [...new Set(parsed.searchParams.getAll("family").map(value => {
+      const family = value.split(":")[0].replace(/\+/g, " ").trim();
+      return safeFontFamilyName(family);
+    }).filter(Boolean))];
+  }
+
+  function parseGoogleFontFamily(url) {
+    return parseGoogleFontFamilies(url)[0] || "";
   }
 
   async function loadGoogleFontCss(rawUrl, persist = true) {
@@ -897,8 +905,9 @@
         !["/css", "/css2"].includes(parsed.pathname) || !parsed.searchParams.has("family")) {
       throw new Error("Use a Google Fonts CSS URL from https://fonts.googleapis.com/css or /css2.");
     }
-    const family = parseGoogleFontFamily(parsed.href);
-    if (!family) throw new Error("The Google Fonts URL does not contain a valid family name.");
+    const families = parseGoogleFontFamilies(parsed.href);
+    if (!families.length) throw new Error("The Google Fonts URL does not contain a valid family name.");
+    const family = families[0];
     const existing = document.getElementById("googleBillFontStylesheet");
     if (existing) existing.remove();
     const link = document.createElement("link");
@@ -912,16 +921,18 @@
     document.head.appendChild(link);
     await loaded;
     googleFontStylesheet = parsed.href;
-    applyBillFontFamily(family);
-    $("billFontFamily").value = "__google__";
-    if (!$("billFontFamily").querySelector('option[value="__google__"]')) {
+    const selector = $("billFontFamily");
+    selector.querySelectorAll('option[data-google-font="true"]').forEach(option => option.remove());
+    families.forEach((fontFamily, index) => {
       const option = document.createElement("option");
-      option.value = "__google__";
-      option.textContent = family + " (Google Fonts)";
-      $("billFontFamily").appendChild(option);
-    } else {
-      $("billFontFamily").querySelector('option[value="__google__"]').textContent = family + " (Google Fonts)";
-    }
+      option.value = "google:" + fontFamily;
+      option.textContent = fontFamily + " (Google Fonts)";
+      option.dataset.googleFont = "true";
+      selector.appendChild(option);
+      try { document.fonts.load(`600 12px ${JSON.stringify(fontFamily)}`); } catch (_) {}
+      if (index === 0) applyBillFontFamily(fontFamily);
+    });
+    selector.value = "google:" + family;
     $("googleFontCssUrl").value = parsed.href;
     $("googleFontStatus").textContent = "Loaded " + family + ".";
     if (persist) {
@@ -929,8 +940,7 @@
       savedAppSettings.billFontFamily = family;
       saveAppSettings();
     }
-    try { await document.fonts.load(`600 12px ${JSON.stringify(family)}`); } catch (_) {}
-    return family;
+    return families;
   }
 
   async function initializeBillFonts() {
@@ -947,8 +957,12 @@
       renderUploadedBillFontOptions(savedAppSettings.uploadedBillFontId || "");
       const selectedUpload = uploadedBillFonts.find(font => font.id === savedAppSettings.uploadedBillFontId);
       if (selectedUpload) activateUploadedBillFont(selectedUpload);
-      else if (savedAppSettings.googleFontCssUrl) await loadGoogleFontCss(savedAppSettings.googleFontCssUrl, false);
-      else {
+      else if (savedAppSettings.googleFontCssUrl) {
+        const families = await loadGoogleFontCss(savedAppSettings.googleFontCssUrl, false);
+        const selected = families.find(family => family === savedAppSettings.billFontFamily) || families[0];
+        applyBillFontFamily(selected);
+        $("billFontFamily").value = "google:" + selected;
+      } else {
         const family = savedAppSettings.billFontFamily || "DemandSans";
         applyBillFontFamily(family);
         const familyControl = $("billFontFamily");
@@ -1209,7 +1223,7 @@
   });
   $("schoolNameColorInput").addEventListener("input", syncSchoolNameColorPresets);
   let schoolDetailsInputTimer = 0;
-  ["schoolNameInput", "schoolNameColorInput", "schoolNameWeightInput", "schoolAddressInput", "schoolEmailInput", "schoolWebsiteInput", "stretchSchoolName"].forEach(id => {
+  ["schoolNameInput", "schoolNameColorInput", "schoolNameFontFamilyInput", "schoolNameWeightInput", "schoolAddressInput", "schoolEmailInput", "schoolWebsiteInput", "stretchSchoolName"].forEach(id => {
     const field = $(id);
     field.addEventListener("change", () => {
       if (schoolDetailsInputTimer) clearTimeout(schoolDetailsInputTimer);
@@ -2058,8 +2072,8 @@
   $("staticTextColor").addEventListener("change", () => { saveAppSettings(); });
   $("billFontFamily").addEventListener("change", () => {
     const value = $("billFontFamily").value;
-    if (value === "__google__" && googleFontStylesheet) {
-      applyBillFontFamily(parseGoogleFontFamily(googleFontStylesheet));
+    if (value.startsWith("google:") && googleFontStylesheet) {
+      applyBillFontFamily(value.slice(7));
     } else if (value.startsWith("uploaded:")) {
       const font = uploadedBillFonts.find(item => item.id === value.slice(9));
       if (font) activateUploadedBillFont(font);
@@ -2074,6 +2088,7 @@
       googleFontStylesheet = null;
     }
     savedAppSettings.billFontFamily = getComputedStyle(document.documentElement).getPropertyValue("--bill-text-font-family").replace(/^["']|["']$/g, "") || value;
+    if (value.startsWith("google:")) savedAppSettings.googleFontCssUrl = googleFontStylesheet || savedAppSettings.googleFontCssUrl;
     saveAppSettings();
     render();
   });
