@@ -7,7 +7,9 @@
     email: "school@example.com",
     website: "www.example.com",
     logo: "",
-    stretchName: true
+    stretchName: true,
+    nameColor: "#c21807",
+    nameFontWeight: "700"
   };
   function loadSchoolDetails() {
     try {
@@ -237,7 +239,9 @@
       email: $("schoolEmailInput").value.trim(),
       website: $("schoolWebsiteInput").value.trim(),
       logo: schoolDetails.logo || "",
-      stretchName: $("stretchSchoolName").checked
+      stretchName: $("stretchSchoolName").checked,
+      nameColor: /^#[0-9a-f]{6}$/i.test($("schoolNameColorInput").value) ? $("schoolNameColorInput").value : DEFAULT_SCHOOL_DETAILS.nameColor,
+      nameFontWeight: ["400", "600", "700"].includes($("schoolNameWeightInput").value) ? $("schoolNameWeightInput").value : DEFAULT_SCHOOL_DETAILS.nameFontWeight
     };
     try {
       localStorage.setItem(SCHOOL_STORAGE_KEY, JSON.stringify(schoolDetails));
@@ -257,12 +261,24 @@
     if (caption) caption.textContent = hasCustomLogo ? "Custom school logo" : "Default app icon";
   }
 
+  function syncSchoolNameColorPresets() {
+    const selectedColor = $("schoolNameColorInput").value.toLowerCase();
+    document.querySelectorAll(".school-name-color-preset").forEach(button => {
+      const selected = button.dataset.schoolNameColor.toLowerCase() === selectedColor;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
   function hydrateSchoolSettings() {
     $("schoolNameInput").value = schoolDetails.name;
     $("schoolAddressInput").value = schoolDetails.address;
     $("schoolEmailInput").value = schoolDetails.email;
     $("schoolWebsiteInput").value = schoolDetails.website;
     $("stretchSchoolName").checked = schoolDetails.stretchName !== false;
+    $("schoolNameColorInput").value = /^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor;
+    syncSchoolNameColorPresets();
+    $("schoolNameWeightInput").value = ["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight;
     updateSchoolLogoPreview();
   }
 
@@ -639,7 +655,7 @@
           <div class="redesign-top-document-title"><strong>DEMAND BILL</strong></div>
           <div class="school-name">
             <svg class="school-name-svg" viewBox="0 0 650 68" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(schoolDetails.name)}">
-              <text class="school-name-svg-text" x="325" y="37" text-anchor="middle" dominant-baseline="middle" font-family="'Archivo Black', Arial, sans-serif" font-size="53" fill="#c21807" textLength="634" lengthAdjust="spacingAndGlyphs">${escapeHtml(String(schoolDetails.name || '').trim().toUpperCase())}</text>
+              <text class="school-name-svg-text" x="325" y="37" text-anchor="middle" dominant-baseline="middle" font-family="Archivo, Arial, sans-serif" font-size="53" fill="${escapeHtml(/^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor)}" font-weight="${escapeHtml(["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight)}" textLength="634" lengthAdjust="spacingAndGlyphs">${escapeHtml(String(schoolDetails.name || '').trim().toUpperCase())}</text>
             </svg>
           </div>
           <div class="school-place">${escapeHtml(schoolDetails.address)}</div>
@@ -804,6 +820,8 @@
       const name = String(svg.getAttribute("aria-label") || "").trim().toUpperCase();
       text.textContent = name || " ";
       svg.setAttribute("aria-label", name || "School Name");
+      text.setAttribute("fill", /^#[0-9a-f]{6}$/i.test(schoolDetails.nameColor || "") ? schoolDetails.nameColor : DEFAULT_SCHOOL_DETAILS.nameColor);
+      text.setAttribute("font-weight", ["400", "600", "700"].includes(String(schoolDetails.nameFontWeight)) ? String(schoolDetails.nameFontWeight) : DEFAULT_SCHOOL_DETAILS.nameFontWeight);
 
       // Preserve the existing Stretch school name setting.
       if ($("stretchSchoolName")?.checked !== false) {
@@ -926,8 +944,16 @@
   }
 
   hydrateSchoolSettings();
+  document.querySelectorAll(".school-name-color-preset").forEach(button => {
+    button.addEventListener("click", () => {
+      $("schoolNameColorInput").value = button.dataset.schoolNameColor;
+      syncSchoolNameColorPresets();
+      saveSchoolDetails();
+    });
+  });
+  $("schoolNameColorInput").addEventListener("input", syncSchoolNameColorPresets);
   let schoolDetailsInputTimer = 0;
-  ["schoolNameInput", "schoolAddressInput", "schoolEmailInput", "schoolWebsiteInput", "stretchSchoolName"].forEach(id => {
+  ["schoolNameInput", "schoolNameColorInput", "schoolNameWeightInput", "schoolAddressInput", "schoolEmailInput", "schoolWebsiteInput", "stretchSchoolName"].forEach(id => {
     const field = $(id);
     field.addEventListener("change", () => {
       if (schoolDetailsInputTimer) clearTimeout(schoolDetailsInputTimer);
