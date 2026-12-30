@@ -778,6 +778,217 @@
     return safeColor;
   }
 
+  const BILL_FONT_DB_NAME = "nps-demand-bill-fonts-v1";
+  const BILL_FONT_STORE = "uploadedFonts";
+  let uploadedBillFonts = [];
+  let uploadedBillFontUrls = new Map();
+  let googleFontStylesheet = null;
+
+  function openBillFontDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) return reject(new Error("IndexedDB is not available in this browser."));
+      const request = indexedDB.open(BILL_FONT_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(BILL_FONT_STORE)) db.createObjectStore(BILL_FONT_STORE, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Could not open font storage."));
+    });
+  }
+
+  async function readUploadedBillFonts() {
+    const db = await openBillFontDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(BILL_FONT_STORE, "readonly");
+      const request = tx.objectStore(BILL_FONT_STORE).getAll();
+      request.onsuccess = () => { db.close(); resolve(request.result || []); };
+      request.onerror = () => { db.close(); reject(request.error || new Error("Could not read uploaded fonts.")); };
+    });
+  }
+
+  async function writeUploadedBillFont(font) {
+    const db = await openBillFontDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(BILL_FONT_STORE, "readwrite");
+      tx.objectStore(BILL_FONT_STORE).put(font);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not save uploaded font.")); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error("Font storage was interrupted.")); };
+    });
+  }
+
+  async function deleteUploadedBillFont(id) {
+    const db = await openBillFontDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(BILL_FONT_STORE, "readwrite");
+      tx.objectStore(BILL_FONT_STORE).delete(id);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not remove uploaded font.")); };
+    });
+  }
+
+  function safeFontFamilyName(value) {
+    return String(value || "").replace(/[\r\n"'\\;]/g, "").trim().slice(0, 80);
+  }
+
+  function applyBillFontFamily(family) {
+    const safeFamily = safeFontFamilyName(family) || "DemandSans";
+    document.documentElement.style.setProperty("--bill-text-font-family", JSON.stringify(safeFamily));
+    return safeFamily;
+  }
+
+  function applyBillFontWeight(weight) {
+    const safeWeight = ["400", "500", "600", "700"].includes(String(weight)) ? String(weight) : "600";
+    document.documentElement.style.setProperty("--bill-text-font-weight", safeWeight);
+    const control = $("billFontWeight");
+    if (control) control.value = safeWeight;
+    return safeWeight;
+  }
+
+  function renderUploadedBillFontOptions(selectedId = "") {
+    const field = $("uploadedFontField");
+    const select = $("uploadedBillFont");
+    if (!field || !select) return;
+    select.replaceChildren();
+    uploadedBillFonts.forEach(font => {
+      const option = document.createElement("option");
+      option.value = font.id;
+      option.textContent = font.name;
+      select.appendChild(option);
+    });
+    field.hidden = uploadedBillFonts.length === 0;
+    if (selectedId && uploadedBillFonts.some(font => font.id === selectedId)) select.value = selectedId;
+  }
+
+  function activateUploadedBillFont(font) {
+    if (!font?.id || !font.blob) return false;
+    let url = uploadedBillFontUrls.get(font.id);
+    if (!url) {
+      url = URL.createObjectURL(font.blob);
+      uploadedBillFontUrls.set(font.id, url);
+    }
+    const family = safeFontFamilyName(font.family || font.name);
+    let style = document.getElementById("uploadedBillFontFaces");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "uploadedBillFontFaces";
+      document.head.appendChild(style);
+    }
+    const escapedUrl = url.replace(/["\\\n\r]/g, "");
+    style.textContent = (style.textContent || "") +
+      `\n@font-face{font-family:${JSON.stringify(family)};src:url("${escapedUrl}");font-style:normal;font-weight:100 900;font-display:swap;}\n`;
+    applyBillFontFamily(family);
+    return true;
+  }
+
+  function parseGoogleFontFamily(url) {
+    const parsed = new URL(url);
+    const familyParam = parsed.searchParams.get("family") || "";
+    const family = familyParam.split(":")[0].replace(/\+/g, " ").trim();
+    return safeFontFamilyName(family);
+  }
+
+  async function loadGoogleFontCss(rawUrl, persist = true) {
+    let parsed;
+    try { parsed = new URL(String(rawUrl || "").trim()); }
+    catch (_) { throw new Error("Enter a valid Google Fonts CSS URL."); }
+    if (parsed.protocol !== "https:" || parsed.hostname !== "fonts.googleapis.com" ||
+        !["/css", "/css2"].includes(parsed.pathname) || !parsed.searchParams.has("family")) {
+      throw new Error("Use a Google Fonts CSS URL from https://fonts.googleapis.com/css or /css2.");
+    }
+    const family = parseGoogleFontFamily(parsed.href);
+    if (!family) throw new Error("The Google Fonts URL does not contain a valid family name.");
+    const existing = document.getElementById("googleBillFontStylesheet");
+    if (existing) existing.remove();
+    const link = document.createElement("link");
+    link.id = "googleBillFontStylesheet";
+    link.rel = "stylesheet";
+    link.href = parsed.href;
+    const loaded = new Promise((resolve, reject) => {
+      link.onload = () => resolve();
+      link.onerror = () => reject(new Error("Google Fonts could not be loaded. Check the URL and internet connection."));
+    });
+    document.head.appendChild(link);
+    await loaded;
+    googleFontStylesheet = parsed.href;
+    applyBillFontFamily(family);
+    $("billFontFamily").value = "__google__";
+    if (!$("billFontFamily").querySelector('option[value="__google__"]')) {
+      const option = document.createElement("option");
+      option.value = "__google__";
+      option.textContent = family + " (Google Fonts)";
+      $("billFontFamily").appendChild(option);
+    } else {
+      $("billFontFamily").querySelector('option[value="__google__"]').textContent = family + " (Google Fonts)";
+    }
+    $("googleFontCssUrl").value = parsed.href;
+    $("googleFontStatus").textContent = "Loaded " + family + ".";
+    if (persist) {
+      savedAppSettings.googleFontCssUrl = parsed.href;
+      savedAppSettings.billFontFamily = family;
+      saveAppSettings();
+    }
+    try { await document.fonts.load(`600 12px ${JSON.stringify(family)}`); } catch (_) {}
+    return family;
+  }
+
+  async function initializeBillFonts() {
+    try {
+      uploadedBillFonts = await readUploadedBillFonts();
+      uploadedBillFonts.forEach(font => {
+        if (!font?.id || !font.blob) return;
+        const url = URL.createObjectURL(font.blob);
+        uploadedBillFontUrls.set(font.id, url);
+        const style = document.createElement("style");
+        style.textContent = `@font-face{font-family:${JSON.stringify(safeFontFamilyName(font.family || font.name))};src:url("${url}");font-style:normal;font-weight:100 900;font-display:swap;}`;
+        document.head.appendChild(style);
+      });
+      renderUploadedBillFontOptions(savedAppSettings.uploadedBillFontId || "");
+      const selectedUpload = uploadedBillFonts.find(font => font.id === savedAppSettings.uploadedBillFontId);
+      if (selectedUpload) activateUploadedBillFont(selectedUpload);
+      else if (savedAppSettings.googleFontCssUrl) await loadGoogleFontCss(savedAppSettings.googleFontCssUrl, false);
+      else applyBillFontFamily(savedAppSettings.billFontFamily || "DemandSans");
+    } catch (error) {
+      console.warn("Could not initialize custom bill fonts:", error);
+      const status = $("googleFontStatus");
+      if (status) status.textContent = "Custom font storage is unavailable; built-in fonts remain available.";
+      applyBillFontFamily(savedAppSettings.billFontFamily || "DemandSans");
+    }
+    applyBillFontWeight(savedAppSettings.billFontWeight || "600");
+  }
+
+  async function handleUploadedBillFonts(files) {
+    const selectedFiles = Array.from(files || []);
+    if (!selectedFiles.length) return;
+    try {
+      for (const file of selectedFiles) {
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (!["ttf", "otf", "woff", "woff2"].includes(extension)) throw new Error(file.name + ": unsupported font format.");
+        if (file.size > 10 * 1024 * 1024) throw new Error(file.name + ": font files must be 10 MB or smaller.");
+        const name = safeFontFamilyName(file.name.replace(/\.[^.]+$/, "")) || "Uploaded Font";
+        const id = "font-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        const blob = file.slice(0, file.size, file.type || "font/" + extension);
+        const font = { id, name, family: name, format: extension, blob, addedAt: Date.now() };
+        await writeUploadedBillFont(font);
+        uploadedBillFonts.push(font);
+      }
+      renderUploadedBillFontOptions(uploadedBillFonts[uploadedBillFonts.length - 1]?.id || "");
+      const selected = uploadedBillFonts[uploadedBillFonts.length - 1];
+      if (selected) {
+        activateUploadedBillFont(selected);
+        savedAppSettings.uploadedBillFontId = selected.id;
+        savedAppSettings.billFontFamily = selected.family;
+        saveAppSettings();
+      }
+      $("googleFontStatus").textContent = selectedFiles.length + " font file(s) saved in this browser.";
+    } catch (error) {
+      $("googleFontStatus").textContent = error.message || "Could not save the selected font.";
+    } finally {
+      $("billCustomFontFiles").value = "";
+    }
+  }
+
   function hydrateAppSettings() {
     const controls = {
       emptyAmountMode: savedAppSettings.emptyAmountMode,
@@ -788,6 +999,7 @@
       hideZeroFeeItems: savedAppSettings.hideZeroFeeItems,
       sampleCount: savedAppSettings.sampleCount,
       staticTextColor: savedAppSettings.staticTextColor,
+      billFontWeight: savedAppSettings.billFontWeight || "600",
       studentDetailsLayout: savedAppSettings.studentDetailsLayout === "compact" ? "compact" : "separate",
       showCopyDesignation: savedAppSettings.showCopyDesignation ?? false,
       copyDesignationText: savedAppSettings.copyDesignationText || "Parent's Copy",
@@ -804,6 +1016,7 @@
       else element.value = String(value);
     });
     applyStaticTextColor(savedAppSettings.staticTextColor || "#526174");
+    applyBillFontWeight(savedAppSettings.billFontWeight || "600");
     const copyTextField = $("copyDesignationTextField");
     if (copyTextField) copyTextField.hidden = !Boolean(savedAppSettings.showCopyDesignation);
   }
@@ -821,6 +1034,10 @@
       hideZeroFeeItems: $("hideZeroFeeItems").checked,
       sampleCount: $("sampleCount").value,
       staticTextColor: $("staticTextColor")?.value || "#526174",
+      billFontFamily: savedAppSettings.billFontFamily || "DemandSans",
+      billFontWeight: $("billFontWeight")?.value || "600",
+      googleFontCssUrl: savedAppSettings.googleFontCssUrl || "",
+      uploadedBillFontId: savedAppSettings.uploadedBillFontId || "",
       studentDetailsLayout: $("studentDetailsLayout")?.value === "compact" ? "compact" : "separate",
       showCopyDesignation: $("showCopyDesignation")?.checked || false,
       copyDesignationText: $("copyDesignationText")?.value.trim() || "Parent's Copy",
@@ -1471,6 +1688,14 @@
         "--bill-static-text-setting",
         getComputedStyle(document.documentElement).getPropertyValue("--bill-static-text-setting").trim() || "#526174"
       );
+      printDoc.documentElement.style.setProperty(
+        "--bill-text-font-family",
+        getComputedStyle(document.documentElement).getPropertyValue("--bill-text-font-family").trim() || '"DemandSans"'
+      );
+      printDoc.documentElement.style.setProperty(
+        "--bill-text-font-weight",
+        getComputedStyle(document.documentElement).getPropertyValue("--bill-text-font-weight").trim() || "600"
+      );
 
       // The print document is opened at about:blank. Give relative font and
       // asset URLs the original application's base URL so they resolve correctly.
@@ -1823,6 +2048,78 @@
     saveAppSettings();
   });
   $("staticTextColor").addEventListener("change", () => { saveAppSettings(); });
+  $("billFontFamily").addEventListener("change", () => {
+    const value = $("billFontFamily").value;
+    if (value === "__google__" && googleFontStylesheet) {
+      applyBillFontFamily(parseGoogleFontFamily(googleFontStylesheet));
+    } else if (value.startsWith("uploaded:")) {
+      const font = uploadedBillFonts.find(item => item.id === value.slice(9));
+      if (font) activateUploadedBillFont(font);
+    } else {
+      applyBillFontFamily(value);
+      savedAppSettings.uploadedBillFontId = "";
+      savedAppSettings.googleFontCssUrl = "";
+      $("googleFontCssUrl").value = "";
+      $("googleFontStatus").textContent = "Using " + value + ".";
+      const googleLink = $("googleBillFontStylesheet");
+      if (googleLink) googleLink.remove();
+      googleFontStylesheet = null;
+    }
+    savedAppSettings.billFontFamily = getComputedStyle(document.documentElement).getPropertyValue("--bill-text-font-family").replace(/^["']|["']$/g, "") || value;
+    saveAppSettings();
+    render();
+  });
+  $("billFontWeight").addEventListener("change", () => {
+    applyBillFontWeight($("billFontWeight").value);
+    saveAppSettings();
+    render();
+  });
+  $("applyGoogleFontBtn").addEventListener("click", async () => {
+    $("applyGoogleFontBtn").disabled = true;
+    try {
+      await loadGoogleFontCss($("googleFontCssUrl").value);
+      render();
+    } catch (error) {
+      $("googleFontStatus").textContent = error.message || "Could not load Google Font.";
+    } finally {
+      $("applyGoogleFontBtn").disabled = false;
+    }
+  });
+  $("billCustomFontFiles").addEventListener("change", event => {
+    handleUploadedBillFonts(event.target.files);
+  });
+  $("uploadedBillFont").addEventListener("change", () => {
+    const font = uploadedBillFonts.find(item => item.id === $("uploadedBillFont").value);
+    if (!font) return;
+    activateUploadedBillFont(font);
+    savedAppSettings.uploadedBillFontId = font.id;
+    savedAppSettings.billFontFamily = font.family;
+    saveAppSettings();
+    render();
+  });
+  $("removeUploadedBillFontBtn").addEventListener("click", async () => {
+    const id = $("uploadedBillFont").value;
+    const font = uploadedBillFonts.find(item => item.id === id);
+    if (!font) return;
+    try {
+      await deleteUploadedBillFont(id);
+      const url = uploadedBillFontUrls.get(id);
+      if (url) URL.revokeObjectURL(url);
+      uploadedBillFontUrls.delete(id);
+      uploadedBillFonts = uploadedBillFonts.filter(item => item.id !== id);
+      if (savedAppSettings.uploadedBillFontId === id) {
+        savedAppSettings.uploadedBillFontId = "";
+        savedAppSettings.billFontFamily = "DemandSans";
+        applyBillFontFamily("DemandSans");
+      }
+      renderUploadedBillFontOptions();
+      saveAppSettings();
+      render();
+      $("googleFontStatus").textContent = "Uploaded font removed.";
+    } catch (error) {
+      $("googleFontStatus").textContent = error.message || "Could not remove uploaded font.";
+    }
+  });
   $("showCopyDesignation").addEventListener("change", () => {
     const field = $("copyDesignationTextField");
     if (field) field.hidden = !$("showCopyDesignation").checked;
@@ -2056,6 +2353,7 @@
     }
   });
   hydrateAppSettings();
+  initializeBillFonts();
   renderExtraFeeRows();
   render();
 

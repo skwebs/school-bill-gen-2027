@@ -1793,3 +1793,42 @@ body {
   display:none;
 }
 @keyframes import-processing-spin { to { transform:rotate(360deg); } }
+
+
+/* Branch 07: independent bill text font controls. The school-name element and
+   its descendants are intentionally excluded to preserve school typography. */
+.bill,
+.bill :not(.school-name):not(.school-name *) {
+  font-family: var(--bill-text-font-family, "DemandSans"), Arial, sans-serif !important;
+}
+.bill {
+  font-weight: var(--bill-text-font-weight, 600);
+}
+#advanced-output-section .bill-font-settings {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px 12px;
+  min-width:0;
+}
+#advanced-output-section .bill-font-settings > .settings-subheading,
+#advanced-output-section .bill-font-settings > .field:nth-of-type(3),
+#advanced-output-section .bill-font-settings > .field:nth-of-type(4),
+#advanced-output-section .bill-font-settings > .field:nth-of-type(5) {
+  grid-column:1 / -1;
+}
+#advanced-output-section .bill-font-settings .field {
+  min-width:0;
+}
+#advanced-output-section .bill-font-settings input[type="url"],
+#advanced-output-section .bill-font-settings input[type="file"],
+#advanced-output-section .bill-font-settings select {
+  width:100%;
+  min-width:0;
+}
+#advanced-output-section .bill-font-settings button {
+  margin-top:6px;
+}
+@media(max-width:560px) {
+  #advanced-output-section .bill-font-settings { grid-template-columns:minmax(0,1fr); }
+  #advanced-output-section .bill-font-settings > * { grid-column:1 / -1; }
+}
