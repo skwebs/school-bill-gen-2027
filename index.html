@@ -70,6 +70,7 @@
 <div class="import-secondary-actions">
 <button class="secondary" id="sampleBtn" type="button">Download CSV template</button>
 <button class="secondary" id="sampleXlsxBtn" type="button">Download Excel template</button>
+<button class="secondary" hidden id="downloadNextMonthXlsxBtn" type="button">Download Excel for Next Month</button>
 <button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
 <button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
 <span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
@@ -81,7 +82,7 @@
   </div>
 </div>
 <div class="hint">
-    Excel/CSV headers: name, class, roll, month, tuition, transport, generator, examination, annual, previousDues.
+    Excel/CSV headers: name, class, section, roll, month, tuition, transport, generator, examination, annual, previousDues, payment, concession.
     Choose one or more worksheets during import (internet is required to load the Excel reader on first use). Amounts are in rupees. Four bills are placed on each A4 portrait page.
   </div>
 </div>
@@ -270,7 +271,7 @@
     <button class="secondary" id="applyGoogleFontBtn" type="button">Load Google Font</button>
     <small class="settings-note" id="googleFontStatus" aria-live="polite">Only HTTPS CSS URLs from fonts.googleapis.com are accepted.</small>
   </div>
-  <div class="field">
+  <div class="field" hidden>
     <label for="billCustomFontFiles">Upload custom fonts</label>
     <input id="billCustomFontFiles" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple/>
     <small class="settings-note">TTF, OTF, WOFF and WOFF2. Files are stored in this browser and are not uploaded to a server.</small>
