@@ -2498,6 +2498,12 @@
       const outputWorkbook = importedSourceWorkbook || XLSX.utils.book_new();
       const selectedSheets = importedSourceSheets.filter(sheet => sheet.selected !== false);
       if (!selectedSheets.length) throw new Error("No imported worksheets are available for export.");
+      if (!importedSourceWorkbook) {
+        selectedSheets.forEach(sourceSheet => {
+          const worksheet = XLSX.utils.aoa_to_sheet(sourceSheet.rows);
+          XLSX.utils.book_append_sheet(outputWorkbook, worksheet, sourceSheet.name.slice(0, 31));
+        });
+      }
       const recordsBySheet = new Map();
       records.forEach(student => {
         if (!student.__sourceSheetName) return;
