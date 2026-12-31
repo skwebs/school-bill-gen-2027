@@ -2495,18 +2495,68 @@
       const nextDate = new Date(year, month, 1);
       const nextMonth = nextDate.toLocaleDateString("en-IN", { month: "long" });
       const nextMonthCode = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}`;
-      const headers = ["name", "fatherName", "class", "section", "roll", "month", "tuition", "transport", "generator", "examination", "annual", "previousDues", "payment", "concession"];
-      const rows = records.map(student => [
-        student.name || "", student.fatherName || "", student.className || "", student.section || "", student.roll || "",
-        nextMonth, student.tuition ?? "", student.transport ?? "", student.generator ?? "", "", "",
-        Number(getStudentBillTotal(student).toFixed(2)), "", ""
-      ]);
-      const workbook = XLSX.utils.book_new();
-      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-      worksheet["!cols"] = headers.map(header => ({ wch: Math.max(13, header.length + 2) }));
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Next Month");
-      XLSX.writeFile(workbook, `demand-bills-${nextMonthCode}.xlsx`);
-      $("status").textContent = `Next month Excel prepared for ${rows.length} student(s). Outstanding balances and recurring fees are carried forward.`;
+      const outputWorkbook = importedSourceWorkbook || XLSX.utils.book_new();
+      const selectedSheets = importedSourceSheets.filter(sheet => sheet.selected !== false);
+      if (!selectedSheets.length) throw new Error("No imported worksheets are available for export.");
+      const recordsBySheet = new Map();
+      records.forEach(student => {
+        if (!student.__sourceSheetName) return;
+        if (!recordsBySheet.has(student.__sourceSheetName)) recordsBySheet.set(student.__sourceSheetName, []);
+        recordsBySheet.get(student.__sourceSheetName).push(student);
+      });
+      let exportedCount = 0;
+      selectedSheets.forEach(sourceSheet => {
+        const worksheet = outputWorkbook.Sheets[sourceSheet.name];
+        if (!worksheet) throw new Error(`Worksheet “${sourceSheet.name}” is missing from the imported workbook.`);
+        const headerIndex = Number.isInteger(sourceSheet.headerIndex) ? sourceSheet.headerIndex : 0;
+        const headerRow = [...(sourceSheet.rows[headerIndex] || [])];
+        const mapping = sourceSheet.mapping || {};
+        const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\\s_\\-().\\']/g, "");
+        const aliases = {
+          month: ["month","tuitionmonth","feemonth"], className: ["class","classname","standard","grade"],
+          roll: ["roll","rollno","rollnumber"], name: ["name","studentname","studentsname","pupilname"],
+          tuition: ["tuition","tuitionfee"], transport: ["transport","transportcharge","transportfee"],
+          previousDues: ["previousdues","previousdue","dues","balance"],
+          payment: ["payment","paymentreceived","paid","amountpaid"],
+          concession: ["concession","discount","deduction","feeconcession","scholarship"]
+        };
+        const columns = {};
+        Object.entries(aliases).forEach(([field, names]) => {
+          let column = Number.isInteger(Number(mapping[field])) && Number(mapping[field]) >= 0
+            ? Number(mapping[field]) : headerRow.findIndex(value => names.includes(normalize(value)));
+          if (column < 0) { column = headerRow.length; headerRow.push(field); }
+          columns[field] = column;
+        });
+        const writeCell = (rowIndex, columnIndex, value) => {
+          const address = XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex });
+          const existing = worksheet[address] || {};
+          worksheet[address] = value === "" || value === null || value === undefined
+            ? { ...existing, t: "s", v: "" }
+            : (typeof value === "number" && Number.isFinite(value)
+              ? { ...existing, t: "n", v: value }
+              : { ...existing, t: "s", v: String(value) });
+        };
+        Object.entries(columns).forEach(([field, column]) => writeCell(headerIndex, column, headerRow[column] || field));
+        (recordsBySheet.get(sourceSheet.name) || []).forEach(student => {
+          const rowIndex = Number(student.__sourceRowIndex);
+          if (!Number.isInteger(rowIndex) || rowIndex <= headerIndex) return;
+          writeCell(rowIndex, columns.month, nextMonth);
+          writeCell(rowIndex, columns.className, student.className || "");
+          writeCell(rowIndex, columns.roll, student.roll || "");
+          writeCell(rowIndex, columns.name, student.name || "");
+          writeCell(rowIndex, columns.tuition, student.tuition ?? "");
+          writeCell(rowIndex, columns.transport, student.transport ?? "");
+          writeCell(rowIndex, columns.previousDues, Number(getStudentBillTotal(student).toFixed(2)));
+          writeCell(rowIndex, columns.payment, "");
+          writeCell(rowIndex, columns.concession, "");
+          exportedCount++;
+        });
+        const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: headerIndex, c: headerRow.length - 1 } };
+        range.e.c = Math.max(range.e.c, ...Object.values(columns));
+        worksheet["!ref"] = XLSX.utils.encode_range(range);
+      });
+      XLSX.writeFile(outputWorkbook, `demand-bills-${nextMonthCode}.xlsx`);
+      $("status").textContent = `Next month Excel prepared with ${selectedSheets.length} worksheet(s) and ${exportedCount} student(s). Balances carried forward; payment and concession blank.`;
     } catch (error) {
       alert(error?.message || "Could not create the next month Excel file.");
     } finally {
