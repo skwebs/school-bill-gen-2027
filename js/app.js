@@ -1226,7 +1226,7 @@
       $("upiGeneratedPayloadText").value = "No QR payload is currently generated.";
       $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
-      $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedZeroCount ? `${skippedZeroCount} zero-amount bill(s) skipped · ` : ""}No printable bills remain.`;
+      $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedByGenerationCount ? `${skippedByGenerationCount} student(s) excluded by Demand Bill Generation setting · ` : ""}No printable bills remain.`;
       $("printBtn").disabled = true;
       $("clearBtn").disabled = records.length === 0;
       return;
@@ -1246,7 +1246,7 @@
     const creditWarningNote = !showSamplePreview && $("paymentExcessPolicy").value === "credit" && displayRecords.some(student => getStudentBillTotal(student) < 0) ? " · Advance credit shown and carried forward" : "";
     const generationSkipNote = skippedByGenerationCount ? ` · ${skippedByGenerationCount} student(s) excluded by Demand Bill Generation setting` : "";
     $("status").textContent = showSamplePreview
-      ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${zeroSkipNote} · Illustrative data only; imported data is unchanged.`
+      ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${generationSkipNote} · Illustrative data only; imported data is unchanged.`
       : `${displayRecords.length} bill(s) ready${requiredSkipNote}${paymentSkipNote}${generationSkipNote}${creditWarningNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
