@@ -2049,6 +2049,27 @@
         previewScroller.appendChild(wrapper);
       });
 
+      // Wait for copied external stylesheets before checking fonts. Otherwise
+      // Android can open the print UI while the print document is still using
+      // its unstyled/skeleton layout.
+      await Promise.all(Array.from(printDoc.querySelectorAll('link[rel="stylesheet"]')).map(link => {
+        if (link.sheet) return Promise.resolve();
+        return new Promise(resolve => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            link.removeEventListener("load", finish);
+            link.removeEventListener("error", finish);
+            printWindow.clearTimeout(timeoutId);
+            resolve();
+          };
+          const timeoutId = printWindow.setTimeout(finish, 15000);
+          link.addEventListener("load", finish, { once: true });
+          link.addEventListener("error", finish, { once: true });
+        });
+      }));
+
       // Wait for fonts and all bill images before opening Android's print UI.
       try { await printDoc.fonts?.ready; } catch (_) {}
       await Promise.all(Array.from(printDoc.images).map(image => {
