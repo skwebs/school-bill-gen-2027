@@ -610,7 +610,8 @@
     const payment = Number(raw);
     if (!Number.isFinite(payment) || payment < 0) return { student, excess: 0, reason: "Payment Received must be a valid non-negative amount." };
     const amountDue = getStudentBillAmounts(student).amountDue;
-    return payment > amountDue + 0.000001 ? { student, excess: payment - amountDue, reason: "Payment Received exceeds the amount due." } : null;
+    const allowedPayment = Math.max(0, amountDue);
+    return payment > allowedPayment + 0.000001 ? { student, excess: payment - allowedPayment, reason: "Payment Received exceeds the amount due." } : null;
   }
 
   function amountInWordsIndian(value) {
@@ -701,7 +702,7 @@
     const upiUri = upiSettings.enabled && (upiSettings.payloadMode === "custom" ? Boolean(String(upiSettings.customContent || "").trim()) : total !== null && total > 0) ? buildUpiPaymentUri(student, total) : "";
     const qrSizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const qrSize = qrSizeMap[upiSettings.qrSize] || 22;
-    const amountWords = total === null ? "" : amountInWordsIndian(total);
+    const amountWords = total === null || total <= 0 ? "" : amountInWordsIndian(total);
     return `<article class="bill${isSample ? " sample-bill" : ""}${upiUri ? " has-upi-qr" : ""}" style="--upi-qr-size:${qrSize}mm">
       <header class="school-head redesign-school-head">
         <div class="redesign-logo-wrap">${`<img class="logo" src="${escapeHtml(schoolDetails.logo || DEFAULT_LOGO)}" alt="School logo">`}</div>
