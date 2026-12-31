@@ -585,11 +585,9 @@
         .filter(row => row.some(value => String(value ?? "").trim() !== ""))
     })).filter(sheet => sheet.rows.length > 0);
   }
-  function getStudentBillTotal(student) {
+  function getStudentBillAmounts(student) {
     const rawValues = FEE_FIELDS.map(([, key]) => student[key]);
-    extraFeeItems.forEach(item => {
-      if (item.label.trim() || item.amount.trim() !== "") rawValues.push(item.amount);
-    });
+    extraFeeItems.forEach(item => { if (item.label.trim() || item.amount.trim() !== "") rawValues.push(item.amount); });
     const subtotal = rawValues.reduce((sum, raw) => {
       const text = String(raw ?? "").replace(/,/g, "").trim();
       if (!text) return sum;
@@ -597,12 +595,22 @@
       return sum + (Number.isFinite(value) ? value : 0);
     }, 0);
     const paymentText = String(student.payment ?? "").replace(/,/g, "").trim();
-    const payment = paymentText === "" ? 0 : Number(paymentText);
+    const paymentValue = paymentText === "" ? 0 : Number(paymentText);
     const concessionText = String(student.concession ?? "").replace(/,/g, "").trim();
-    const concession = concessionText === "" ? 0 : Number(concessionText);
-    const safePayment = Number.isFinite(payment) ? Math.max(0, payment) : 0;
-    const safeConcession = Number.isFinite(concession) ? Math.max(0, concession) : 0;
-    return Math.max(0, subtotal - safePayment - safeConcession);
+    const concessionValue = concessionText === "" ? 0 : Number(concessionText);
+    const payment = Number.isFinite(paymentValue) ? Math.max(0, paymentValue) : 0;
+    const concession = Number.isFinite(concessionValue) ? Math.max(0, concessionValue) : 0;
+    const amountDue = subtotal - concession;
+    return { subtotal, payment, concession, amountDue, balance: amountDue - payment };
+  }
+  function getStudentBillTotal(student) { return getStudentBillAmounts(student).balance; }
+  function getPaymentPolicyIssue(student) {
+    const raw = String(student.payment ?? "").replace(/,/g, "").trim();
+    if (!raw) return null;
+    const payment = Number(raw);
+    if (!Number.isFinite(payment) || payment < 0) return { student, excess: 0, reason: "Payment Received must be a valid non-negative amount." };
+    const amountDue = getStudentBillAmounts(student).amountDue;
+    return payment > amountDue + 0.000001 ? { student, excess: payment - amountDue, reason: "Payment Received exceeds the amount due." } : null;
   }
 
   function amountInWordsIndian(value) {
@@ -661,7 +669,9 @@
     const deductionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
     const deductionValue = deductionRaw === "" ? 0 : Number(deductionRaw);
     const deduction = Number.isFinite(deductionValue) ? Math.max(0, deductionValue) : 0;
-    const total = subtotal === null ? null : Math.max(0, subtotal - payment - deduction);
+    const balance = subtotal === null ? null : subtotal - payment - deduction;
+    const total = balance === null ? null : Math.max(0, balance);
+    const advanceCredit = balance !== null && balance < 0 ? Math.abs(balance) : 0;
     const totalParts = total === null ? { rs: "", ps: "" } : money(total);
     const formatAmount = value => {
       if (value === "" || value === null || value === undefined) return "";
@@ -671,6 +681,7 @@
     const subtotalDisplay = subtotal === null ? "" : "₹" + subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const paymentDisplay = payment > 0 ? "₹" + payment.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const deductionDisplay = deduction > 0 ? "₹" + deduction.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+    const advanceCreditDisplay = advanceCredit > 0 ? "₹" + advanceCredit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const feeRows = visibleFeeItems.map(([label, key], i) => {
       const rawValue = feeValue(key);
       const rawAmount = isProvided(key) ? Number(String(rawValue).replace(/,/g, "").trim()) : NaN;
@@ -1043,6 +1054,7 @@
       staticTextColor: savedAppSettings.staticTextColor,
       billFontWeight: savedAppSettings.billFontWeight || "600",
       studentDetailsLayout: savedAppSettings.studentDetailsLayout === "compact" ? "compact" : "separate",
+      paymentExcessPolicy: savedAppSettings.paymentExcessPolicy === "credit" ? "credit" : "reject",
       showCopyDesignation: savedAppSettings.showCopyDesignation ?? false,
       copyDesignationText: savedAppSettings.copyDesignationText || "Parent's Copy",
       requireStudentName: true,
@@ -1082,6 +1094,7 @@
       googleFontCssUrl: savedAppSettings.googleFontCssUrl || "",
       uploadedBillFontId: savedAppSettings.uploadedBillFontId || "",
       studentDetailsLayout: $("studentDetailsLayout")?.value === "compact" ? "compact" : "separate",
+      paymentExcessPolicy: $("paymentExcessPolicy")?.value === "credit" ? "credit" : "reject",
       showCopyDesignation: $("showCopyDesignation")?.checked || false,
       copyDesignationText: $("copyDesignationText")?.value.trim() || "Parent's Copy",
       requiredStudentFields: {
@@ -1185,9 +1198,11 @@
         ? records
         : records.filter(student => String(student.className ?? "").trim() === selectedClassFilter));
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
-    const invalidStudents = new Set(lastRequiredFieldIssues.map(item => item.student));
+    const paymentPolicyIssues = !showSamplePreview && $("paymentExcessPolicy").value === "reject" ? sourceRecords.map(getPaymentPolicyIssue).filter(Boolean) : [];
+    const invalidStudents = new Set([...lastRequiredFieldIssues.map(item => item.student), ...paymentPolicyIssues.map(item => item.student)]);
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
     const skippedRequiredCount = lastRequiredFieldIssues.length;
+    const skippedPaymentCount = paymentPolicyIssues.length;
     const skippedZeroCount = $("skipZeroBills").checked
       ? validRecords.filter(student => getStudentBillTotal(student) === 0).length : 0;
     const displayRecords = $("skipZeroBills").checked
@@ -1217,10 +1232,12 @@
     renderUpiQrCodes();
     fitSchoolNames();
     const requiredSkipNote = skippedRequiredCount ? ` · ${skippedRequiredCount} record(s) skipped: required details missing` : "";
+    const paymentSkipNote = skippedPaymentCount ? ` · ${skippedPaymentCount} record(s) rejected: payment exceeds bill amount` : "";
+    const creditWarningNote = !showSamplePreview && $("paymentExcessPolicy").value === "credit" && displayRecords.some(student => getStudentBillTotal(student) < 0) ? " · Advance credit shown and carried forward" : "";
     const zeroSkipNote = skippedZeroCount ? ` · ${skippedZeroCount} zero-amount bill(s) skipped` : "";
     $("status").textContent = showSamplePreview
       ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${zeroSkipNote} · Illustrative data only; imported data is unchanged.`
-      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${zeroSkipNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
+      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${paymentSkipNote}${zeroSkipNote}${creditWarningNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
     const payloadStudent = displayRecords[0];
@@ -2241,6 +2258,7 @@
   });
   $("sampleCount").addEventListener("change", () => { saveAppSettings(); render(); });
   $("studentDetailsLayout")?.addEventListener("change", () => { saveAppSettings(); render(); });
+  $("paymentExcessPolicy")?.addEventListener("change", () => { saveAppSettings(); render(); });
   ["requireFatherName", "requireClassName", "requireSection", "requireRoll"].forEach(id => {
     $(id)?.addEventListener("change", () => { saveAppSettings(); render(); });
   });
