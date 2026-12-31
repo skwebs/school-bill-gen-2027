@@ -2031,6 +2031,20 @@
         }
         @media print {
           html, body { width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
+          /* The bill has exactly two metadata fields: Date and Month.
+             Override the legacy three-column print rule copied from bill-layout.css. */
+          .print-page .bill .redesign-period-row {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+            column-gap: 4mm !important;
+            align-items: center !important;
+          }
+          .print-page .bill .redesign-period-row > span {
+            min-width: 0 !important;
+            white-space: nowrap !important;
+          }
+          .print-page .bill .redesign-period-row > span:first-child { text-align: left !important; }
+          .print-page .bill .redesign-period-row > span:last-child { text-align: right !important; }
           /* The copied application print CSS hides all direct body children.
              Keep the isolated preview container visible in the print tree. */
           body > main.print-preview-scroll:not(.toolbar):not(#pages):not(#importWizard) {
