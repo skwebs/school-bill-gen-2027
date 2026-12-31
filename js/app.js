@@ -614,6 +614,17 @@
     return payment > allowedPayment + 0.000001 ? { student, excess: payment - allowedPayment, isExcess: true, reason: "Payment Received exceeds the amount due." } : null;
   }
 
+  function getConcessionPolicyIssue(student) {
+    const tuitionRaw = String(student.tuition ?? "").replace(/,/g, "").trim();
+    const concessionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
+    const tuition = tuitionRaw === "" ? 0 : Number(tuitionRaw);
+    const concession = concessionRaw === "" ? 0 : Number(concessionRaw);
+    if (!Number.isFinite(tuition) || !Number.isFinite(concession) || concession < 0) return null;
+    return concession > tuition + 0.000001
+      ? { student, excess: concession - tuition, reason: "Concession exceeds the tuition fee." }
+      : null;
+  }
+
   function amountInWordsIndian(value) {
     const amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) return "";
@@ -1056,6 +1067,7 @@
       billFontWeight: savedAppSettings.billFontWeight || "600",
       studentDetailsLayout: savedAppSettings.studentDetailsLayout === "compact" ? "compact" : "separate",
       paymentExcessPolicy: savedAppSettings.paymentExcessPolicy === "credit" ? "credit" : "reject",
+      concessionDisplayMode: savedAppSettings.concessionDisplayMode === "separate" ? "separate" : "tuition",
       showCopyDesignation: savedAppSettings.showCopyDesignation ?? false,
       copyDesignationText: savedAppSettings.copyDesignationText || "Parent's Copy",
       requireStudentName: true,
@@ -1096,6 +1108,7 @@
       uploadedBillFontId: savedAppSettings.uploadedBillFontId || "",
       studentDetailsLayout: $("studentDetailsLayout")?.value === "compact" ? "compact" : "separate",
       paymentExcessPolicy: $("paymentExcessPolicy")?.value === "credit" ? "credit" : "reject",
+      concessionDisplayMode: $("concessionDisplayMode")?.value === "separate" ? "separate" : "tuition",
       showCopyDesignation: $("showCopyDesignation")?.checked || false,
       copyDesignationText: $("copyDesignationText")?.value.trim() || "Parent's Copy",
       requiredStudentFields: {
@@ -1201,7 +1214,8 @@
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
     const allPaymentIssues = !showSamplePreview ? sourceRecords.map(getPaymentPolicyIssue).filter(Boolean) : [];
     const paymentPolicyIssues = allPaymentIssues.filter(item => !item.isExcess || $("paymentExcessPolicy").value === "reject");
-    const invalidStudents = new Set([...lastRequiredFieldIssues.map(item => item.student), ...paymentPolicyIssues.map(item => item.student)]);
+    const concessionPolicyIssues = !showSamplePreview ? sourceRecords.map(getConcessionPolicyIssue).filter(Boolean) : [];
+    const invalidStudents = new Set([...lastRequiredFieldIssues.map(item => item.student), ...paymentPolicyIssues.map(item => item.student), ...concessionPolicyIssues.map(item => item.student)]);
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
     const skippedRequiredCount = lastRequiredFieldIssues.length;
     const skippedPaymentCount = paymentPolicyIssues.length;
@@ -1218,7 +1232,8 @@
       const paymentMessage = paymentPolicyIssues.length
         ? paymentPolicyIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: ${item.reason}${item.excess > 0 ? " Excess ₹" + item.excess.toFixed(2) : ""}`).join(" ")
         : "";
-      const emptyMessage = paymentMessage || (skippedRequiredCount
+      const concessionMessage = concessionPolicyIssues.slice(0, 5).map(item => item.student.name + ": " + item.reason + " Tuition ₹" + Number(item.student.tuition || 0).toFixed(2) + ", concession ₹" + Number(item.student.concession || 0).toFixed(2) + ".").join(" ");
+      const emptyMessage = paymentMessage || concessionMessage || (skippedRequiredCount
         ? `${skippedRequiredCount} student record(s) skipped because required details are missing.`
         : sourceRecords.length && skippedByGenerationCount
           ? `${skippedByGenerationCount} student bill(s) were excluded by the Demand Bill Generation setting.`
@@ -1673,6 +1688,11 @@
   $("importConfirm").addEventListener("click", async () => {
     try {
       if (!pendingImportReview?.validRecords?.length) throw new Error("There are no valid records to import.");
+      const concessionIssues = pendingImportReview.validRecords.map(getConcessionPolicyIssue).filter(Boolean);
+      if (concessionIssues.length) {
+        const examples = concessionIssues.slice(0, 5).map(item => item.student.name + ": tuition ₹" + Number(item.student.tuition || 0).toFixed(2) + ", concession ₹" + Number(item.student.concession || 0).toFixed(2)).join("; ");
+        throw new Error(concessionIssues.length + " student concession value(s) exceed tuition fee. Correct the Excel/CSV values and import again. " + examples);
+      }
       const paymentIssues = pendingImportReview.validRecords.map(getPaymentPolicyIssue).filter(Boolean);
       const invalidPaymentIssues = paymentIssues.filter(item => !item.isExcess);
       if (invalidPaymentIssues.length) throw new Error(`${invalidPaymentIssues.length} invalid Payment Received value(s). Enter a non-negative number.`);
@@ -2278,6 +2298,7 @@
   $("sampleCount").addEventListener("change", () => { saveAppSettings(); render(); });
   $("studentDetailsLayout")?.addEventListener("change", () => { saveAppSettings(); render(); });
   $("paymentExcessPolicy")?.addEventListener("change", () => { saveAppSettings(); render(); });
+  $("concessionDisplayMode")?.addEventListener("change", () => { saveAppSettings(); render(); });
   ["requireFatherName", "requireClassName", "requireSection", "requireRoll"].forEach(id => {
     $(id)?.addEventListener("change", () => { saveAppSettings(); render(); });
   });
