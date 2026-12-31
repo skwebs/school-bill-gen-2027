@@ -159,6 +159,20 @@
 <input id="schoolNameColorInput" type="color" value="#c21807"/>
 </div>
 <div class="field">
+<label for="schoolNameFontFamilyInput">School name font family</label>
+<select id="schoolNameFontFamilyInput">
+<option value="Archivo">Archivo (current)</option>
+<option value="DemandHeading">DemandHeading</option>
+<option value="DemandSans">DemandSans</option>
+<option value="Georgia">Georgia</option>
+<option value="Times New Roman">Times New Roman</option>
+<option value="Arial">Arial</option>
+<option value="Verdana">Verdana</option>
+<option value="Trebuchet MS">Trebuchet MS</option>
+</select>
+<small class="settings-note">Independent of the bill content font. Use one consistent family for the school name.</small>
+</div>
+<div class="field">
 <label for="schoolNameWeightInput">School name font weight</label>
 <select id="schoolNameWeightInput">
 <option value="400">Normal</option>
@@ -225,6 +239,47 @@
 <output for="staticTextColor" id="staticTextColorValue">#526174</output>
 </div>
 <small class="settings-note" id="staticTextColorHint">One colour is applied to all static labels and descriptions. Dynamic values remain black and bold. Header design is unchanged.</small>
+</div>
+<div class="bill-font-settings" id="billFontSettings">
+  <div class="settings-subheading">Bill text font</div>
+  <div class="field">
+    <label for="billFontFamily">Font family</label>
+    <select id="billFontFamily">
+      <option value="DemandSans">DemandSans (existing)</option>
+      <option value="Arial">Arial</option>
+      <option value="Verdana">Verdana</option>
+      <option value="Tahoma">Tahoma</option>
+      <option value="Trebuchet MS">Trebuchet MS</option>
+      <option value="Georgia">Georgia</option>
+      <option value="Times New Roman">Times New Roman</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="billFontWeight">Font weight</label>
+    <select id="billFontWeight">
+      <option value="400">Normal · 400</option>
+      <option value="500">Medium · 500</option>
+      <option value="600" selected>Semi-bold · 600</option>
+      <option value="700">Bold · 700</option>
+    </select>
+    <small class="settings-note">Applies to bill text that inherits its weight. Existing emphasis and the school-name typography remain separate.</small>
+  </div>
+  <div class="field">
+    <label for="googleFontCssUrl">Google Fonts CSS URL</label>
+    <input id="googleFontCssUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"/>
+    <button class="secondary" id="applyGoogleFontBtn" type="button">Load Google Font</button>
+    <small class="settings-note" id="googleFontStatus" aria-live="polite">Only HTTPS CSS URLs from fonts.googleapis.com are accepted.</small>
+  </div>
+  <div class="field">
+    <label for="billCustomFontFiles">Upload custom fonts</label>
+    <input id="billCustomFontFiles" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple/>
+    <small class="settings-note">TTF, OTF, WOFF and WOFF2. Files are stored in this browser and are not uploaded to a server.</small>
+  </div>
+  <div class="field" id="uploadedFontField" hidden>
+    <label for="uploadedBillFont">Uploaded font</label>
+    <select id="uploadedBillFont"></select>
+    <button class="secondary" id="removeUploadedBillFontBtn" type="button">Remove selected uploaded font</button>
+  </div>
 </div>
 <div class="settings-subheading">Student details layout</div>
 <div class="field">
