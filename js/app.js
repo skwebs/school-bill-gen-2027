@@ -577,10 +577,11 @@
     const buffer = await file.arrayBuffer();
     setImportProcessing("Processing worksheets", "Reading worksheet rows and removing empty rows.");
     await nextPaint();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, cellStyles: true });
     if (!workbook.SheetNames?.length) throw new Error("The Excel workbook does not contain any worksheets.");
     return workbook.SheetNames.map(name => ({
       name,
+      sourceWorkbook: workbook,
       rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "" })
         .filter(row => row.some(value => String(value ?? "").trim() !== ""))
     })).filter(sheet => sheet.rows.length > 0);
@@ -1343,6 +1344,7 @@
   let pendingImportReview = null;
   let importWizardStep = "configure";
   let importedSourceSheets = [];
+  let importedSourceWorkbook = null;
   let importedSourceFileName = "";
   let activeImportFileName = "";
   let isRemappingImportedSource = false;
@@ -1601,7 +1603,9 @@
             name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
             roll: get("roll"), month: get("month"), tuition: get("tuition"),
             transport: get("transport"), generator: get("generator"), examination: get("examination"),
-            annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"), concession: get("concession")
+            annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"), concession: get("concession"),
+            __sourceSheetName: sheet.name,
+            __sourceRowIndex: sheet.headerIndex + rowIndex + 1
           });
         }
         processedRows++;
@@ -1718,6 +1722,7 @@
       await nextPaint();
       records = pendingImportReview.validRecords;
       importedSourceSheets = cloneImportSheets(pendingImportSheets);
+      importedSourceWorkbook = pendingImportSheets.find(sheet => sheet.sourceWorkbook)?.sourceWorkbook || null;
       importedSourceFileName = activeImportFileName || importedSourceFileName;
       showSamplePreview = false;
       const importedCount = records.length;
