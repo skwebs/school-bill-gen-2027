@@ -698,9 +698,15 @@
       const rawValue = feeValue(key);
       const rawAmount = isProvided(key) ? Number(String(rawValue).replace(/,/g, "").trim()) : NaN;
       const isExistingZero = isProvided(key) && Number.isFinite(rawAmount) && rawAmount === 0;
-      const amount = isProvided(key) ? (hideExistingZeros && isExistingZero ? "" : formatAmount(rawValue)) : (zeroMode ? "₹0.00" : "");
+      let displayValue = rawValue;
+      if (key === "tuition" && $("concessionDisplayMode").value !== "separate") {
+        const tuitionAmount = Number(String(rawValue ?? "").replace(/,/g, "").trim()) || 0;
+        displayValue = Math.max(0, tuitionAmount - deduction);
+      }
+      const amount = isProvided(key) ? (hideExistingZeros && isExistingZero ? "" : formatAmount(displayValue)) : (zeroMode ? "₹0.00" : "");
       const selectedBillingMonth = formatBillingMonth($("billingMonth").value);
-      const labelText = key === "tuition" && selectedBillingMonth ? `${label} (${escapeHtml(formatBillingMonthShort($("billingMonth").value))})` : escapeHtml(label);
+      const tuitionLabel = key === "tuition" && $("concessionDisplayMode").value !== "separate" && deduction > 0 ? "Tuition Fee (After Concession)" : label;
+      const labelText = key === "tuition" && selectedBillingMonth ? `${escapeHtml(tuitionLabel)} (${escapeHtml(formatBillingMonthShort($("billingMonth").value))})` : escapeHtml(tuitionLabel);
       return `<tr class="item-row"><td class="num">${i + 1}</td><td class="particular">${labelText}</td><td class="amount">${escapeHtml(amount)}</td></tr>`;
     }).join("");
     const date = formatDate($("billDate").value);
@@ -753,14 +759,11 @@
         <thead><tr><th class="num">S.N</th><th class="particular">Particulars</th><th class="amount">Amount (₹)</th></tr></thead>
         <tbody>${feeRows}<tr class="flex-space"><td></td><td></td><td></td></tr></tbody>
         <tfoot>
-           ${deduction > 0 || payment > 0 || advanceCredit > 0 ? `
-             <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-             ${payment > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">PAYMENT RECEIVED</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(paymentDisplay) : ""}</td></tr>` : ""}
-             ${deduction > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>` : ""}
-             ${advanceCredit > 0 ? `<tr class="net-payable-row"><td colspan="2">ADVANCE CREDIT</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(advanceCreditDisplay) : ""}</td></tr>` : `<tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>`}
-           ` : `
-             <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && subtotal !== null ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-           `}
+           ${$("concessionDisplayMode").value === "separate" && deduction > 0 ? `
+             <tr class="summary-row subtotal-row"><td colspan="2">TOTAL BILL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
+             <tr class="summary-row deduction-row"><td colspan="2">CONCESSION</td><td class="amount">${$("showTotalValue").checked ? "−" + escapeHtml(deductionDisplay) : ""}</td></tr>
+           ` : ""}
+           <tr class="net-payable-row"><td colspan="2">AMOUNT PAYABLE</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
          </tfoot>
       </table>
       ${amountWords ? `<div class="redesign-amount-words"><b class="static-label">In Words:</b> <strong class="dynamic-value">${escapeHtml(amountWords)}.</strong></div>` : ""}
