@@ -611,7 +611,7 @@
     if (!Number.isFinite(payment) || payment < 0) return { student, excess: 0, reason: "Payment Received must be a valid non-negative amount." };
     const amountDue = getStudentBillAmounts(student).amountDue;
     const allowedPayment = Math.max(0, amountDue);
-    return payment > allowedPayment + 0.000001 ? { student, excess: payment - allowedPayment, reason: "Payment Received exceeds the amount due." } : null;
+    return payment > allowedPayment + 0.000001 ? { student, excess: payment - allowedPayment, isExcess: true, reason: "Payment Received exceeds the amount due." } : null;
   }
 
   function amountInWordsIndian(value) {
@@ -742,11 +742,11 @@
         <thead><tr><th class="num">S.N</th><th class="particular">Particulars</th><th class="amount">Amount (₹)</th></tr></thead>
         <tbody>${feeRows}<tr class="flex-space"><td></td><td></td><td></td></tr></tbody>
         <tfoot>
-           ${deduction > 0 || payment > 0 ? `
+           ${deduction > 0 || payment > 0 || advanceCredit > 0 ? `
              <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
              ${payment > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">PAYMENT RECEIVED</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(paymentDisplay) : ""}</td></tr>` : ""}
              ${deduction > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>` : ""}
-             <tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
+             ${advanceCredit > 0 ? `<tr class="net-payable-row"><td colspan="2">ADVANCE CREDIT</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(advanceCreditDisplay) : ""}</td></tr>` : `<tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>`}
            ` : `
              <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && subtotal !== null ? escapeHtml(subtotalDisplay) : ""}</td></tr>
            `}
@@ -1199,7 +1199,8 @@
         ? records
         : records.filter(student => String(student.className ?? "").trim() === selectedClassFilter));
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
-    const paymentPolicyIssues = !showSamplePreview && $("paymentExcessPolicy").value === "reject" ? sourceRecords.map(getPaymentPolicyIssue).filter(Boolean) : [];
+    const allPaymentIssues = !showSamplePreview ? sourceRecords.map(getPaymentPolicyIssue).filter(Boolean) : [];
+    const paymentPolicyIssues = allPaymentIssues.filter(item => !item.isExcess || $("paymentExcessPolicy").value === "reject");
     const invalidStudents = new Set([...lastRequiredFieldIssues.map(item => item.student), ...paymentPolicyIssues.map(item => item.student)]);
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
     const skippedRequiredCount = lastRequiredFieldIssues.length;
@@ -1665,11 +1666,14 @@
     try {
       if (!pendingImportReview?.validRecords?.length) throw new Error("There are no valid records to import.");
       const paymentIssues = pendingImportReview.validRecords.map(getPaymentPolicyIssue).filter(Boolean);
-      if (paymentIssues.length && $("paymentExcessPolicy").value === "reject") {
-        const examples = paymentIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: excess ₹${item.excess.toFixed(2)}`).join("; ");
-        throw new Error(`${paymentIssues.length} payment amount(s) exceed the amount due. Correct the Excel/CSV values and import again. ${examples}`);
+      const invalidPaymentIssues = paymentIssues.filter(item => !item.isExcess);
+      if (invalidPaymentIssues.length) throw new Error(`${invalidPaymentIssues.length} invalid Payment Received value(s). Enter a non-negative number.`);
+      const excessPaymentIssues = paymentIssues.filter(item => item.isExcess);
+      if (excessPaymentIssues.length && $("paymentExcessPolicy").value === "reject") {
+        const examples = excessPaymentIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: excess ₹${item.excess.toFixed(2)}`).join("; ");
+        throw new Error(`${excessPaymentIssues.length} payment amount(s) exceed the amount due. Correct the Excel/CSV values and import again. ${examples}`);
       }
-      if (paymentIssues.length && $("paymentExcessPolicy").value === "credit" && !window.confirm(`${paymentIssues.length} payment(s) exceed the amount due. The excess will be shown as advance credit and carried into next month. Continue?`)) return;
+      if (excessPaymentIssues.length && $("paymentExcessPolicy").value === "credit" && !window.confirm(`${excessPaymentIssues.length} payment(s) exceed the amount due. The excess will be shown as advance credit and carried into next month. Continue?`)) return;
       const replaceExisting = records.length > 0;
       const actionLabel = isRemappingImportedSource ? "remap" : "import";
       if (replaceExisting && !window.confirm(
@@ -2424,8 +2428,9 @@
       return;
     }
     const paymentIssues = records.map(getPaymentPolicyIssue).filter(Boolean);
-    if ($("paymentExcessPolicy").value === "reject" && paymentIssues.length) {
-      alert(`${paymentIssues.length} student payment(s) exceed the bill amount. Correct these payment values before exporting next month.`);
+    const blockingPaymentIssues = paymentIssues.filter(item => !item.isExcess || $("paymentExcessPolicy").value === "reject");
+    if (blockingPaymentIssues.length) {
+      alert(`${blockingPaymentIssues.length} student payment value(s) are invalid or exceed the bill amount. Correct these values before exporting next month.`);
       return;
     }
     const creditRecords = records.filter(student => getStudentBillTotal(student) < 0);
