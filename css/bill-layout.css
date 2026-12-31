@@ -2013,3 +2013,20 @@
     padding-bottom: 0.3mm !important;
   }
 }
+
+
+/* Keep the billing month anchored to the right in both preview and print layouts. */
+.bill .redesign-period-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  justify-content: normal !important;
+  align-items: center !important;
+  column-gap: 2mm !important;
+}
+.bill .redesign-period-row > span {
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+.bill .redesign-period-row > span:last-child {
+  text-align: right !important;
+}
