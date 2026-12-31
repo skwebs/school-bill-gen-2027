@@ -282,6 +282,15 @@
     <button class="secondary" id="removeUploadedBillFontBtn" type="button">Remove selected uploaded font</button>
   </div>
 </div>
+<div class="settings-subheading">Payment handling</div>
+<div class="field">
+<label for="paymentExcessPolicy">Payment exceeds bill amount</label>
+<select id="paymentExcessPolicy">
+<option value="reject" selected>Not Allowed — reject excess payment</option>
+<option value="credit">Allowed with Warning — carry excess as advance credit</option>
+</select>
+<small class="settings-note">Payment Received is the total amount received against previous dues and current-month fees. Advance credit is carried into the next month as a negative Previous Dues amount.</small>
+</div>
 <div class="settings-subheading">Student details layout</div>
 <div class="field">
 <label for="studentDetailsLayout">Layout style</label>
