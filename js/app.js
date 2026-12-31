@@ -864,6 +864,17 @@
     if (selectedId && uploadedBillFonts.some(font => font.id === selectedId)) select.value = selectedId;
   }
 
+  function getUploadedBillFontWeight(font) {
+    const savedWeight = String(font?.weight || "");
+    if (["400", "500", "600", "700"].includes(savedWeight)) return savedWeight;
+
+    const fileName = String(font?.name || font?.family || "").toLowerCase();
+    if (/(^|[\s_-])(semi[- ]?bold|demi[- ]?bold)([\s_.-]|$)/.test(fileName)) return "600";
+    if (/(^|[\s_-])(medium)([\s_.-]|$)/.test(fileName)) return "500";
+    if (/(^|[\s_-])(bold)([\s_.-]|$)/.test(fileName)) return "700";
+    return "400";
+  }
+
   function activateUploadedBillFont(font) {
     if (!font?.id || !font.blob) return false;
     let url = uploadedBillFontUrls.get(font.id);
@@ -880,7 +891,7 @@
     }
     const escapedUrl = url.replace(/["\\\n\r]/g, "");
     style.textContent = (style.textContent || "") +
-      `\n@font-face{font-family:${JSON.stringify(family)};src:url("${escapedUrl}");font-style:normal;font-weight:100 900;font-display:swap;}\n`;
+      `\n@font-face{font-family:${JSON.stringify(family)};src:url("${escapedUrl}");font-style:normal;font-weight:${getUploadedBillFontWeight(font)};font-display:swap;}\n`;
     applyBillFontFamily(family);
     return true;
   }
@@ -951,7 +962,7 @@
         const url = URL.createObjectURL(font.blob);
         uploadedBillFontUrls.set(font.id, url);
         const style = document.createElement("style");
-        style.textContent = `@font-face{font-family:${JSON.stringify(safeFontFamilyName(font.family || font.name))};src:url("${url}");font-style:normal;font-weight:100 900;font-display:swap;}`;
+        style.textContent = `@font-face{font-family:${JSON.stringify(safeFontFamilyName(font.family || font.name))};src:url("${url}");font-style:normal;font-weight:${getUploadedBillFontWeight(font)};font-display:swap;}`;
         document.head.appendChild(style);
       });
       renderUploadedBillFontOptions(savedAppSettings.uploadedBillFontId || "");
@@ -990,7 +1001,7 @@
         const name = safeFontFamilyName(file.name.replace(/\.[^.]+$/, "")) || "Uploaded Font";
         const id = "font-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
         const blob = file.slice(0, file.size, file.type || "font/" + extension);
-        const font = { id, name, family: name, format: extension, blob, addedAt: Date.now() };
+        const font = { id, name, family: name, weight: getUploadedBillFontWeight({ name }), format: extension, blob, addedAt: Date.now() };
         await writeUploadedBillFont(font);
         uploadedBillFonts.push(font);
       }
