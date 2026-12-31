@@ -2413,10 +2413,17 @@
     const button = $("downloadNextMonthXlsxBtn");
     if (!records.length) { alert("Import student records and generate bills before exporting the next month file."); return; }
     const currentMonth = $("billingMonth").value;
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(currentMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(currentMonth)) {
       alert("Select a valid billing month before exporting the next month file.");
       return;
     }
+    const paymentIssues = records.map(getPaymentPolicyIssue).filter(Boolean);
+    if ($("paymentExcessPolicy").value === "reject" && paymentIssues.length) {
+      alert(`${paymentIssues.length} student payment(s) exceed the bill amount. Correct these payment values before exporting next month.`);
+      return;
+    }
+    const creditRecords = records.filter(student => getStudentBillTotal(student) < 0);
+    if (creditRecords.length && !window.confirm(`${creditRecords.length} student(s) have advance credit. Their credit will be carried forward as a negative Previous Dues amount. Continue?`)) return;
     const originalText = button.textContent;
     button.disabled = true;
     button.textContent = "Preparing Excel…";
