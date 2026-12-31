@@ -106,9 +106,14 @@
 <option value="blank">Convert 0 to blank</option>
 </select>
 </div>
-<div class="field toggle-field">
-<input checked="" id="skipZeroBills" type="checkbox"/>
-<label for="skipZeroBills">Skip bills with ₹0 total</label>
+<div class="field">
+<label for="demandBillGenerationMode">Demand Bill Generation</label>
+<select id="demandBillGenerationMode">
+<option value="dues">Only students with outstanding dues</option>
+<option value="dues-paid">Students with dues and fully paid students</option>
+<option value="all">All students</option>
+</select>
+<small class="settings-note">Controls which students appear in the preview and generated print/PDF. Payment records and advance-credit carry-forward are not changed.</small>
 </div>
 <div class="field toggle-field">
 <input checked="" id="hideZeroFeeItems" type="checkbox"/>
@@ -424,7 +429,7 @@
 <label class="quick-date-deadline">Due Date<input id="quickDueDate" type="date"/></label>
 </div></div>
 <div class="quick-setting-group"><strong>Bill output</strong>
-<label class="quick-toggle"><input id="quickSkipZeroBills" type="checkbox"/> Skip bills with ₹0 total</label>
+<label>Demand Bill Generation<select id="quickDemandBillGenerationMode"><option value="dues">Only students with outstanding dues</option><option value="dues-paid">Students with dues and fully paid students</option><option value="all">All students</option></select></label>
 <label class="quick-toggle"><input id="quickHideZeroFeeItems" type="checkbox"/> Hide fee items with ₹0 value</label>
 <label class="quick-toggle"><input id="quickShowTotalValue" type="checkbox"/> Show total value on bill</label>
 </div>
