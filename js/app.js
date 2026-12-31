@@ -600,7 +600,7 @@
     const concessionValue = concessionText === "" ? 0 : Number(concessionText);
     const payment = Number.isFinite(paymentValue) ? Math.max(0, paymentValue) : 0;
     const concession = Number.isFinite(concessionValue) ? Math.max(0, concessionValue) : 0;
-    const amountDue = subtotal - concession;
+    const amountDue = Math.max(0, subtotal - concession);
     return { subtotal, payment, concession, amountDue, balance: amountDue - payment };
   }
   function getStudentBillTotal(student) { return getStudentBillAmounts(student).balance; }
@@ -670,7 +670,7 @@
     const deductionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
     const deductionValue = deductionRaw === "" ? 0 : Number(deductionRaw);
     const deduction = Number.isFinite(deductionValue) ? Math.max(0, deductionValue) : 0;
-    const balance = subtotal === null ? null : subtotal - payment - deduction;
+    const balance = subtotal === null ? null : Math.max(0, subtotal - deduction) - payment;
     const total = balance === null ? null : Math.max(0, balance);
     const advanceCredit = balance !== null && balance < 0 ? Math.abs(balance) : 0;
     const totalParts = total === null ? { rs: "", ps: "" } : money(total);
