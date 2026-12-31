@@ -583,7 +583,6 @@
       name,
       sourceWorkbook: workbook,
       rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "" })
-        .filter(row => row.some(value => String(value ?? "").trim() !== "") || true)
     })).filter(sheet => sheet.rows.length > 0);
   }
   function getStudentBillAmounts(student) {
