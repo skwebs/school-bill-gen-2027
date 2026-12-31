@@ -452,6 +452,7 @@
     ["examination", "Examination Fee", ["examination", "examinationfee", "examfee"]],
     ["annual", "Annual Fee", ["annual", "annualcharge", "annualfee"]],
     ["previousDues", "Previous Dues", ["previousdues", "previousdue", "dues", "balance"]],
+    ["payment", "Payment Received", ["payment", "paymentreceived", "paid", "amountpaid"]],
     ["concession", "Concession / Deduction", ["concession", "discount", "deduction", "feeconcession", "scholarship"]]
   ];
 
@@ -498,7 +499,7 @@
           className: get("className"), section: get("section"), roll: get("roll"),
           month: get("month"), tuition: get("tuition"), transport: get("transport"),
           generator: get("generator"), examination: get("examination"),
-          annual: get("annual"), previousDues: get("previousDues"),
+          annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"),
           concession: get("concession")
         };
       });
@@ -576,28 +577,52 @@
     const buffer = await file.arrayBuffer();
     setImportProcessing("Processing worksheets", "Reading worksheet rows and removing empty rows.");
     await nextPaint();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: false, cellStyles: true });
     if (!workbook.SheetNames?.length) throw new Error("The Excel workbook does not contain any worksheets.");
     return workbook.SheetNames.map(name => ({
       name,
+      sourceWorkbook: workbook,
       rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "" })
-        .filter(row => row.some(value => String(value ?? "").trim() !== ""))
     })).filter(sheet => sheet.rows.length > 0);
   }
-  function getStudentBillTotal(student) {
+  function getStudentBillAmounts(student) {
     const rawValues = FEE_FIELDS.map(([, key]) => student[key]);
-    extraFeeItems.forEach(item => {
-      if (item.label.trim() || item.amount.trim() !== "") rawValues.push(item.amount);
-    });
+    extraFeeItems.forEach(item => { if (item.label.trim() || item.amount.trim() !== "") rawValues.push(item.amount); });
     const subtotal = rawValues.reduce((sum, raw) => {
       const text = String(raw ?? "").replace(/,/g, "").trim();
       if (!text) return sum;
       const value = Number(text);
       return sum + (Number.isFinite(value) ? value : 0);
     }, 0);
-    const deductionText = String(student.concession ?? "").replace(/,/g, "").trim();
-    const deduction = deductionText === "" ? 0 : Number(deductionText);
-    return Math.max(0, subtotal - (Number.isFinite(deduction) ? Math.max(0, deduction) : 0));
+    const paymentText = String(student.payment ?? "").replace(/,/g, "").trim();
+    const paymentValue = paymentText === "" ? 0 : Number(paymentText);
+    const concessionText = String(student.concession ?? "").replace(/,/g, "").trim();
+    const concessionValue = concessionText === "" ? 0 : Number(concessionText);
+    const payment = Number.isFinite(paymentValue) ? Math.max(0, paymentValue) : 0;
+    const concession = Number.isFinite(concessionValue) ? Math.max(0, concessionValue) : 0;
+    const amountDue = Math.max(0, subtotal - concession);
+    return { subtotal, payment, concession, amountDue, balance: amountDue - payment };
+  }
+  function getStudentBillTotal(student) { return getStudentBillAmounts(student).balance; }
+  function getPaymentPolicyIssue(student) {
+    const raw = String(student.payment ?? "").replace(/,/g, "").trim();
+    if (!raw) return null;
+    const payment = Number(raw);
+    if (!Number.isFinite(payment) || payment < 0) return { student, excess: 0, reason: "Payment Received must be a valid non-negative amount." };
+    const amountDue = getStudentBillAmounts(student).amountDue;
+    const allowedPayment = Math.max(0, amountDue);
+    return payment > allowedPayment + 0.000001 ? { student, excess: payment - allowedPayment, isExcess: true, reason: "Payment Received exceeds the amount due." } : null;
+  }
+
+  function getConcessionPolicyIssue(student) {
+    const tuitionRaw = String(student.tuition ?? "").replace(/,/g, "").trim();
+    const concessionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
+    const tuition = tuitionRaw === "" ? 0 : Number(tuitionRaw);
+    const concession = concessionRaw === "" ? 0 : Number(concessionRaw);
+    if (!Number.isFinite(tuition) || !Number.isFinite(concession) || concession < 0) return null;
+    return concession > tuition + 0.000001
+      ? { student, excess: concession - tuition, reason: "Concession exceeds the tuition fee." }
+      : null;
   }
 
   function amountInWordsIndian(value) {
@@ -650,10 +675,15 @@
     });
     const hasAmounts = feeItems.some(([, key]) => isProvided(key));
     const subtotal = hasAmounts || zeroMode ? values.reduce((sum, n) => sum + n, 0) : null;
+    const paymentRaw = String(student.payment ?? "").replace(/,/g, "").trim();
+    const paymentValue = paymentRaw === "" ? 0 : Number(paymentRaw);
+    const payment = Number.isFinite(paymentValue) ? Math.max(0, paymentValue) : 0;
     const deductionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
     const deductionValue = deductionRaw === "" ? 0 : Number(deductionRaw);
     const deduction = Number.isFinite(deductionValue) ? Math.max(0, deductionValue) : 0;
-    const total = subtotal === null ? null : Math.max(0, subtotal - deduction);
+    const balance = subtotal === null ? null : Math.max(0, subtotal - deduction) - payment;
+    const total = balance === null ? null : Math.max(0, balance);
+    const advanceCredit = balance !== null && balance < 0 ? Math.abs(balance) : 0;
     const totalParts = total === null ? { rs: "", ps: "" } : money(total);
     const formatAmount = value => {
       if (value === "" || value === null || value === undefined) return "";
@@ -661,14 +691,22 @@
       return Number.isFinite(n) ? "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     };
     const subtotalDisplay = subtotal === null ? "" : "₹" + subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const paymentDisplay = payment > 0 ? "₹" + payment.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const deductionDisplay = deduction > 0 ? "₹" + deduction.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+    const advanceCreditDisplay = advanceCredit > 0 ? "₹" + advanceCredit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const feeRows = visibleFeeItems.map(([label, key], i) => {
       const rawValue = feeValue(key);
       const rawAmount = isProvided(key) ? Number(String(rawValue).replace(/,/g, "").trim()) : NaN;
       const isExistingZero = isProvided(key) && Number.isFinite(rawAmount) && rawAmount === 0;
-      const amount = isProvided(key) ? (hideExistingZeros && isExistingZero ? "" : formatAmount(rawValue)) : (zeroMode ? "₹0.00" : "");
+      let displayValue = rawValue;
+      if (key === "tuition" && $("concessionDisplayMode").value !== "separate") {
+        const tuitionAmount = Number(String(rawValue ?? "").replace(/,/g, "").trim()) || 0;
+        displayValue = Math.max(0, tuitionAmount - deduction);
+      }
+      const amount = isProvided(key) ? (hideExistingZeros && isExistingZero ? "" : formatAmount(displayValue)) : (zeroMode ? "₹0.00" : "");
       const selectedBillingMonth = formatBillingMonth($("billingMonth").value);
-      const labelText = key === "tuition" && selectedBillingMonth ? `${label} (${escapeHtml(formatBillingMonthShort($("billingMonth").value))})` : escapeHtml(label);
+      const tuitionLabel = key === "tuition" && $("concessionDisplayMode").value !== "separate" && deduction > 0 ? "Tuition Fee (After Concession)" : label;
+      const labelText = key === "tuition" && selectedBillingMonth ? `${escapeHtml(tuitionLabel)} (${escapeHtml(formatBillingMonthShort($("billingMonth").value))})` : escapeHtml(tuitionLabel);
       return `<tr class="item-row"><td class="num">${i + 1}</td><td class="particular">${labelText}</td><td class="amount">${escapeHtml(amount)}</td></tr>`;
     }).join("");
     const date = formatDate($("billDate").value);
@@ -681,7 +719,7 @@
     const upiUri = upiSettings.enabled && (upiSettings.payloadMode === "custom" ? Boolean(String(upiSettings.customContent || "").trim()) : total !== null && total > 0) ? buildUpiPaymentUri(student, total) : "";
     const qrSizeMap = { small: 18, medium: 22, large: 26, "extra-large": 32 };
     const qrSize = qrSizeMap[upiSettings.qrSize] || 22;
-    const amountWords = total === null ? "" : amountInWordsIndian(total);
+    const amountWords = total === null || total <= 0 ? "" : amountInWordsIndian(total);
     return `<article class="bill${isSample ? " sample-bill" : ""}${upiUri ? " has-upi-qr" : ""}" style="--upi-qr-size:${qrSize}mm">
       <header class="school-head redesign-school-head">
         <div class="redesign-logo-wrap">${`<img class="logo" src="${escapeHtml(schoolDetails.logo || DEFAULT_LOGO)}" alt="School logo">`}</div>
@@ -721,13 +759,11 @@
         <thead><tr><th class="num">S.N</th><th class="particular">Particulars</th><th class="amount">Amount (₹)</th></tr></thead>
         <tbody>${feeRows}<tr class="flex-space"><td></td><td></td><td></td></tr></tbody>
         <tfoot>
-           ${deduction > 0 ? `
-             <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-             <tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>
-             <tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
-           ` : `
-             <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && subtotal !== null ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-           `}
+           ${$("concessionDisplayMode").value === "separate" && deduction > 0 ? `
+             <tr class="summary-row subtotal-row"><td colspan="2">TOTAL BILL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
+             <tr class="summary-row deduction-row"><td colspan="2">CONCESSION</td><td class="amount">${$("showTotalValue").checked ? "−" + escapeHtml(deductionDisplay) : ""}</td></tr>
+           ` : ""}
+           <tr class="net-payable-row"><td colspan="2">AMOUNT PAYABLE</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
          </tfoot>
       </table>
       ${amountWords ? `<div class="redesign-amount-words"><b class="static-label">In Words:</b> <strong class="dynamic-value">${escapeHtml(amountWords)}.</strong></div>` : ""}
@@ -1027,12 +1063,14 @@
       zeroDisplayMode: savedAppSettings.zeroDisplayMode,
       showTotalValue: savedAppSettings.showTotalValue,
       showOnlyAvailableFees: savedAppSettings.showOnlyAvailableFees,
-      skipZeroBills: savedAppSettings.skipZeroBills,
+      demandBillGenerationMode: savedAppSettings.demandBillGenerationMode || (savedAppSettings.skipZeroBills === false ? "all" : "dues"),
       hideZeroFeeItems: savedAppSettings.hideZeroFeeItems,
       sampleCount: savedAppSettings.sampleCount,
       staticTextColor: savedAppSettings.staticTextColor,
       billFontWeight: savedAppSettings.billFontWeight || "600",
       studentDetailsLayout: savedAppSettings.studentDetailsLayout === "compact" ? "compact" : "separate",
+      paymentExcessPolicy: savedAppSettings.paymentExcessPolicy === "credit" ? "credit" : "reject",
+      concessionDisplayMode: savedAppSettings.concessionDisplayMode === "separate" ? "separate" : "tuition",
       showCopyDesignation: savedAppSettings.showCopyDesignation ?? false,
       copyDesignationText: savedAppSettings.copyDesignationText || "Parent's Copy",
       requireStudentName: true,
@@ -1063,7 +1101,7 @@
       zeroDisplayMode: $("zeroDisplayMode").value,
       showTotalValue: $("showTotalValue").checked,
       showOnlyAvailableFees: $("showOnlyAvailableFees").checked,
-      skipZeroBills: $("skipZeroBills").checked,
+      demandBillGenerationMode: $("demandBillGenerationMode").value,
       hideZeroFeeItems: $("hideZeroFeeItems").checked,
       sampleCount: $("sampleCount").value,
       staticTextColor: $("staticTextColor")?.value || "#526174",
@@ -1072,6 +1110,8 @@
       googleFontCssUrl: savedAppSettings.googleFontCssUrl || "",
       uploadedBillFontId: savedAppSettings.uploadedBillFontId || "",
       studentDetailsLayout: $("studentDetailsLayout")?.value === "compact" ? "compact" : "separate",
+      paymentExcessPolicy: $("paymentExcessPolicy")?.value === "credit" ? "credit" : "reject",
+      concessionDisplayMode: $("concessionDisplayMode")?.value === "separate" ? "separate" : "tuition",
       showCopyDesignation: $("showCopyDesignation")?.checked || false,
       copyDesignationText: $("copyDesignationText")?.value.trim() || "Parent's Copy",
       requiredStudentFields: {
@@ -1175,23 +1215,36 @@
         ? records
         : records.filter(student => String(student.className ?? "").trim() === selectedClassFilter));
     lastRequiredFieldIssues = getRequiredFieldIssues(sourceRecords);
-    const invalidStudents = new Set(lastRequiredFieldIssues.map(item => item.student));
+    const allPaymentIssues = !showSamplePreview ? sourceRecords.map(getPaymentPolicyIssue).filter(Boolean) : [];
+    const paymentPolicyIssues = allPaymentIssues.filter(item => !item.isExcess || $("paymentExcessPolicy").value === "reject");
+    const concessionPolicyIssues = !showSamplePreview ? sourceRecords.map(getConcessionPolicyIssue).filter(Boolean) : [];
+    const invalidStudents = new Set([...lastRequiredFieldIssues.map(item => item.student), ...paymentPolicyIssues.map(item => item.student), ...concessionPolicyIssues.map(item => item.student)]);
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
     const skippedRequiredCount = lastRequiredFieldIssues.length;
-    const skippedZeroCount = $("skipZeroBills").checked
-      ? validRecords.filter(student => getStudentBillTotal(student) === 0).length : 0;
-    const displayRecords = $("skipZeroBills").checked
-      ? validRecords.filter(student => getStudentBillTotal(student) !== 0) : validRecords;
+    const skippedPaymentCount = paymentPolicyIssues.length;
+    const demandBillGenerationMode = $("demandBillGenerationMode").value || "dues";
+    const shouldGenerateDemandBill = student => {
+      const balance = getStudentBillTotal(student);
+      if (demandBillGenerationMode === "dues-paid") return balance >= 0;
+      if (demandBillGenerationMode === "all") return true;
+      return balance > 0;
+    };
+    const skippedByGenerationCount = validRecords.filter(student => !shouldGenerateDemandBill(student)).length;
+    const displayRecords = validRecords.filter(shouldGenerateDemandBill);
     if (!displayRecords.length) {
-      const emptyMessage = skippedRequiredCount
+      const paymentMessage = paymentPolicyIssues.length
+        ? paymentPolicyIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: ${item.reason}${item.excess > 0 ? " Excess ₹" + item.excess.toFixed(2) : ""}`).join(" ")
+        : "";
+      const concessionMessage = concessionPolicyIssues.slice(0, 5).map(item => item.student.name + ": " + item.reason + " Tuition ₹" + Number(item.student.tuition || 0).toFixed(2) + ", concession ₹" + Number(item.student.concession || 0).toFixed(2) + ".").join(" ");
+      const emptyMessage = paymentMessage || concessionMessage || (skippedRequiredCount
         ? `${skippedRequiredCount} student record(s) skipped because required details are missing.`
-        : sourceRecords.length && skippedZeroCount
-          ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
-          : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.";
+        : sourceRecords.length && skippedByGenerationCount
+          ? `${skippedByGenerationCount} student bill(s) were excluded by the Demand Bill Generation setting.`
+          : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.");
       $("upiGeneratedPayloadText").value = "No QR payload is currently generated.";
       $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
-      $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedZeroCount ? `${skippedZeroCount} zero-amount bill(s) skipped · ` : ""}No printable bills remain.`;
+      $("status").textContent = `${skippedRequiredCount ? `${skippedRequiredCount} record(s) skipped: required details missing. ` : ""}${skippedByGenerationCount ? `${skippedByGenerationCount} student(s) excluded by Demand Bill Generation setting · ` : ""}No printable bills remain.`;
       $("printBtn").disabled = true;
       $("clearBtn").disabled = records.length === 0;
       return;
@@ -1207,10 +1260,12 @@
     renderUpiQrCodes();
     fitSchoolNames();
     const requiredSkipNote = skippedRequiredCount ? ` · ${skippedRequiredCount} record(s) skipped: required details missing` : "";
-    const zeroSkipNote = skippedZeroCount ? ` · ${skippedZeroCount} zero-amount bill(s) skipped` : "";
+    const paymentSkipNote = skippedPaymentCount ? ` · ${skippedPaymentCount} record(s) rejected: payment exceeds bill amount` : "";
+    const creditWarningNote = !showSamplePreview && $("paymentExcessPolicy").value === "credit" && displayRecords.some(student => getStudentBillTotal(student) < 0) ? " · Advance credit shown and carried forward" : "";
+    const generationSkipNote = skippedByGenerationCount ? ` · ${skippedByGenerationCount} student(s) excluded by Demand Bill Generation setting` : "";
     $("status").textContent = showSamplePreview
-      ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${zeroSkipNote} · Illustrative data only; imported data is unchanged.`
-      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${zeroSkipNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
+      ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${generationSkipNote} · Illustrative data only; imported data is unchanged.`
+      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${paymentSkipNote}${generationSkipNote}${creditWarningNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
     const payloadStudent = displayRecords[0];
@@ -1288,6 +1343,7 @@
   let pendingImportReview = null;
   let importWizardStep = "configure";
   let importedSourceSheets = [];
+  let importedSourceWorkbook = null;
   let importedSourceFileName = "";
   let activeImportFileName = "";
   let isRemappingImportedSource = false;
@@ -1329,6 +1385,8 @@
       realButton.title = records.length === 0 ? "Import student data to preview real bills" : "Preview imported student bills";
     }
     updateRemapImportedButton();
+    const nextMonthButton = $("downloadNextMonthXlsxBtn");
+    if (nextMonthButton) nextMonthButton.hidden = showSamplePreview || records.length === 0;
   }
 
   function openImportWizard(sheets, fileName, options = {}) {
@@ -1544,7 +1602,9 @@
             name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
             roll: get("roll"), month: get("month"), tuition: get("tuition"),
             transport: get("transport"), generator: get("generator"), examination: get("examination"),
-            annual: get("annual"), previousDues: get("previousDues"), concession: get("concession")
+            annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"), concession: get("concession"),
+            __sourceSheetName: sheet.name,
+            __sourceRowIndex: sheet.headerIndex + rowIndex + 1
           });
         }
         processedRows++;
@@ -1634,6 +1694,20 @@
   $("importConfirm").addEventListener("click", async () => {
     try {
       if (!pendingImportReview?.validRecords?.length) throw new Error("There are no valid records to import.");
+      const concessionIssues = pendingImportReview.validRecords.map(getConcessionPolicyIssue).filter(Boolean);
+      if (concessionIssues.length) {
+        const examples = concessionIssues.slice(0, 5).map(item => item.student.name + ": tuition ₹" + Number(item.student.tuition || 0).toFixed(2) + ", concession ₹" + Number(item.student.concession || 0).toFixed(2)).join("; ");
+        throw new Error(concessionIssues.length + " student concession value(s) exceed tuition fee. Correct the Excel/CSV values and import again. " + examples);
+      }
+      const paymentIssues = pendingImportReview.validRecords.map(getPaymentPolicyIssue).filter(Boolean);
+      const invalidPaymentIssues = paymentIssues.filter(item => !item.isExcess);
+      if (invalidPaymentIssues.length) throw new Error(`${invalidPaymentIssues.length} invalid Payment Received value(s). Enter a non-negative number.`);
+      const excessPaymentIssues = paymentIssues.filter(item => item.isExcess);
+      if (excessPaymentIssues.length && $("paymentExcessPolicy").value === "reject") {
+        const examples = excessPaymentIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: excess ₹${item.excess.toFixed(2)}`).join("; ");
+        throw new Error(`${excessPaymentIssues.length} payment amount(s) exceed the amount due. Correct the Excel/CSV values and import again. ${examples}`);
+      }
+      if (excessPaymentIssues.length && $("paymentExcessPolicy").value === "credit" && !window.confirm(`${excessPaymentIssues.length} payment(s) exceed the amount due. The excess will be shown as advance credit and carried into next month. Continue?`)) return;
       const replaceExisting = records.length > 0;
       const actionLabel = isRemappingImportedSource ? "remap" : "import";
       if (replaceExisting && !window.confirm(
@@ -1647,6 +1721,7 @@
       await nextPaint();
       records = pendingImportReview.validRecords;
       importedSourceSheets = cloneImportSheets(pendingImportSheets);
+      importedSourceWorkbook = pendingImportSheets.find(sheet => sheet.sourceWorkbook)?.sourceWorkbook || null;
       importedSourceFileName = activeImportFileName || importedSourceFileName;
       showSamplePreview = false;
       const importedCount = records.length;
@@ -1960,6 +2035,20 @@
         }
         @media print {
           html, body { width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
+          /* The bill has exactly two metadata fields: Date and Month.
+             Override the legacy three-column print rule copied from bill-layout.css. */
+          .print-page .bill .redesign-period-row {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+            column-gap: 4mm !important;
+            align-items: center !important;
+          }
+          .print-page .bill .redesign-period-row > span {
+            min-width: 0 !important;
+            white-space: nowrap !important;
+          }
+          .print-page .bill .redesign-period-row > span:first-child { text-align: left !important; }
+          .print-page .bill .redesign-period-row > span:last-child { text-align: right !important; }
           /* The copied application print CSS hides all direct body children.
              Keep the isolated preview container visible in the print tree. */
           body > main.print-preview-scroll:not(.toolbar):not(#pages):not(#importWizard) {
@@ -2196,7 +2285,7 @@
   $("emptyAmountMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("zeroDisplayMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("showTotalValue").addEventListener("change", () => { saveAppSettings(); render(); });
-  $("skipZeroBills").addEventListener("change", () => { saveAppSettings(); render(); });
+  $("demandBillGenerationMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("showOnlyAvailableFees").addEventListener("change", () => { saveAppSettings(); render(); });
   $("hideZeroFeeItems").addEventListener("change", () => { saveAppSettings(); render(); });
   $("addExtraFeeBtn").addEventListener("click", () => {
@@ -2229,6 +2318,8 @@
   });
   $("sampleCount").addEventListener("change", () => { saveAppSettings(); render(); });
   $("studentDetailsLayout")?.addEventListener("change", () => { saveAppSettings(); render(); });
+  $("paymentExcessPolicy")?.addEventListener("change", () => { saveAppSettings(); render(); });
+  $("concessionDisplayMode")?.addEventListener("change", () => { saveAppSettings(); render(); });
   ["requireFatherName", "requireClassName", "requireSection", "requireRoll"].forEach(id => {
     $(id)?.addEventListener("change", () => { saveAppSettings(); render(); });
   });
@@ -2322,7 +2413,7 @@
   });
   const STUDENT_TEMPLATE_HEADERS = [
     "name", "class", "section", "roll", "month", "tuition", "transport",
-    "generator", "examination", "annual", "previousDues", "concession"
+    "generator", "examination", "annual", "previousDues", "payment", "concession"
   ];
   // Each worksheet represents one school class. Different rows deliberately
   // exercise concessions, previous dues, blank values, zero values and fee mixes.
@@ -2330,53 +2421,154 @@
     {
       name: "Class 1",
       rows: [
-        ["Aarav Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, 0],
-        ["Ananya Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, 100],
-        ["Rohan Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, 50]
+        ["Aarav Kumar", 1, "A", 1, "April", 600, 0, 0, 100, 300, 0, "", 0],
+        ["Ananya Singh", 1, "A", 2, "April", 600, 150, 0, 100, 300, 200, "", 100],
+        ["Rohan Kumar", 1, "B", 3, "April", 600, "", "", 0, 0, 0, "", 50]
       ]
     },
     {
       name: "Class 2",
       rows: [
-        ["Priya Kumari", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, 150],
-        ["Aditya Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, 0],
-        ["Sana Parveen", 2, "B", 3, "April", 650, "", 0, "", 0, 0, 75]
+        ["Priya Kumari", 2, "A", 1, "April", 650, 150, 50, 100, 350, 0, "", 150],
+        ["Aditya Raj", 2, "A", 2, "April", 650, 0, 50, 100, 350, 250, "", 0],
+        ["Sana Parveen", 2, "B", 3, "April", 650, "", 0, "", 0, 0, "", 75]
       ]
     },
     {
       name: "Class 3",
       rows: [
-        ["Rahul Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, 100],
-        ["Neha Kumari", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, 0],
-        ["Vivek Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, 200]
+        ["Rahul Kumar", 3, "A", 1, "April", 700, 200, 50, 100, 400, 150, "", 100],
+        ["Neha Kumari", 3, "A", 2, "April", 700, 200, 50, 100, 400, 0, "", 0],
+        ["Vivek Singh", 3, "B", 3, "April", 700, 0, 0, 0, 0, 500, "", 200]
       ]
     },
     {
       name: "Class 4",
       rows: [
-        ["Kajal Kumari", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, 200],
-        ["Aman Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, 50],
-        ["Isha Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, 0]
+        ["Kajal Kumari", 4, "A", 1, "April", 750, 250, 60, 120, 450, 300, "", 200],
+        ["Aman Raj", 4, "A", 2, "April", 750, 250, 60, 120, 450, 0, "", 50],
+        ["Isha Singh", 4, "B", 3, "April", 750, "", 60, "", 450, 100, "", 0]
       ]
     },
     {
       name: "Class 5",
       rows: [
-        ["Saurav Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, 100],
-        ["Pooja Kumari", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, 250],
-        ["Mohit Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, 0]
+        ["Saurav Kumar", 5, "A", 1, "April", 800, 300, 50, 100, 500, 0, "", 100],
+        ["Pooja Kumari", 5, "A", 2, "April", 800, 300, 50, 100, 500, 600, "", 250],
+        ["Mohit Raj", 5, "B", 3, "April", 800, 0, 0, 0, 0, 0, "", 0]
       ]
     },
     {
       name: "Class 6",
       rows: [
-        ["Simran Kumari", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, 300],
-        ["Deepak Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, 0],
-        ["Nisha Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, 125]
+        ["Simran Kumari", 6, "A", 1, "April", 900, 350, 75, 150, 600, 400, "", 300],
+        ["Deepak Kumar", 6, "A", 2, "April", 900, 350, 75, 150, 600, 0, "", 0],
+        ["Nisha Singh", 6, "B", 3, "April", 900, "", 75, 150, "", 250, "", 125]
       ]
     }
   ];
   const STUDENT_TEMPLATE_ROWS = STUDENT_TEMPLATE_SHEETS.flatMap(sheet => sheet.rows);
+
+  $("downloadNextMonthXlsxBtn")?.addEventListener("click", async () => {
+    const button = $("downloadNextMonthXlsxBtn");
+    if (!records.length) { alert("Import student records and generate bills before exporting the next month file."); return; }
+    const currentMonth = $("billingMonth").value;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(currentMonth)) {
+      alert("Select a valid billing month before exporting the next month file.");
+      return;
+    }
+    const paymentIssues = records.map(getPaymentPolicyIssue).filter(Boolean);
+    const blockingPaymentIssues = paymentIssues.filter(item => !item.isExcess || $("paymentExcessPolicy").value === "reject");
+    if (blockingPaymentIssues.length) {
+      alert(`${blockingPaymentIssues.length} student payment value(s) are invalid or exceed the bill amount. Correct these values before exporting next month.`);
+      return;
+    }
+    const creditRecords = records.filter(student => getStudentBillTotal(student) < 0);
+    if (creditRecords.length && !window.confirm(`${creditRecords.length} student(s) have advance credit. Their credit will be carried forward as a negative Previous Dues amount. Continue?`)) return;
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing Excel…";
+    try {
+      const XLSX = await loadXlsxLibrary();
+      const [year, month] = currentMonth.split("-").map(Number);
+      const nextDate = new Date(year, month, 1);
+      const nextMonth = nextDate.toLocaleDateString("en-IN", { month: "long" });
+      const nextMonthCode = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}`;
+      const outputWorkbook = importedSourceWorkbook || XLSX.utils.book_new();
+      const selectedSheets = importedSourceSheets.filter(sheet => sheet.selected !== false);
+      if (!selectedSheets.length) throw new Error("No imported worksheets are available for export.");
+      if (!importedSourceWorkbook) {
+        selectedSheets.forEach(sourceSheet => {
+          const worksheet = XLSX.utils.aoa_to_sheet(sourceSheet.rows);
+          XLSX.utils.book_append_sheet(outputWorkbook, worksheet, sourceSheet.name.slice(0, 31));
+        });
+      }
+      const recordsBySheet = new Map();
+      records.forEach(student => {
+        if (!student.__sourceSheetName) return;
+        if (!recordsBySheet.has(student.__sourceSheetName)) recordsBySheet.set(student.__sourceSheetName, []);
+        recordsBySheet.get(student.__sourceSheetName).push(student);
+      });
+      let exportedCount = 0;
+      selectedSheets.forEach(sourceSheet => {
+        const worksheet = outputWorkbook.Sheets[sourceSheet.name];
+        if (!worksheet) throw new Error(`Worksheet “${sourceSheet.name}” is missing from the imported workbook.`);
+        const headerIndex = Number.isInteger(sourceSheet.headerIndex) ? sourceSheet.headerIndex : 0;
+        const headerRow = [...(sourceSheet.rows[headerIndex] || [])];
+        const mapping = sourceSheet.mapping || {};
+        const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\\s_\\-().\\']/g, "");
+        const aliases = {
+          month: ["month","tuitionmonth","feemonth"], className: ["class","classname","standard","grade"],
+          roll: ["roll","rollno","rollnumber"], name: ["name","studentname","studentsname","pupilname"],
+          tuition: ["tuition","tuitionfee"], transport: ["transport","transportcharge","transportfee"],
+          previousDues: ["previousdues","previousdue","dues","balance"],
+          payment: ["payment","paymentreceived","paid","amountpaid"],
+          concession: ["concession","discount","deduction","feeconcession","scholarship"]
+        };
+        const columns = {};
+        Object.entries(aliases).forEach(([field, names]) => {
+          let column = Number.isInteger(Number(mapping[field])) && Number(mapping[field]) >= 0
+            ? Number(mapping[field]) : headerRow.findIndex(value => names.includes(normalize(value)));
+          if (column < 0) { column = headerRow.length; headerRow.push(field); }
+          columns[field] = column;
+        });
+        const writeCell = (rowIndex, columnIndex, value) => {
+          const address = XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex });
+          const existing = worksheet[address] || {};
+          worksheet[address] = value === "" || value === null || value === undefined
+            ? { ...existing, t: "s", v: "" }
+            : (typeof value === "number" && Number.isFinite(value)
+              ? { ...existing, t: "n", v: value }
+              : { ...existing, t: "s", v: String(value) });
+        };
+        Object.entries(columns).forEach(([field, column]) => writeCell(headerIndex, column, headerRow[column] || field));
+        (recordsBySheet.get(sourceSheet.name) || []).forEach(student => {
+          const rowIndex = Number(student.__sourceRowIndex);
+          if (!Number.isInteger(rowIndex) || rowIndex <= headerIndex) return;
+          writeCell(rowIndex, columns.month, nextMonth);
+          writeCell(rowIndex, columns.className, student.className || "");
+          writeCell(rowIndex, columns.roll, student.roll || "");
+          writeCell(rowIndex, columns.name, student.name || "");
+          writeCell(rowIndex, columns.tuition, student.tuition ?? "");
+          writeCell(rowIndex, columns.transport, student.transport ?? "");
+          writeCell(rowIndex, columns.previousDues, Number(getStudentBillTotal(student).toFixed(2)));
+          writeCell(rowIndex, columns.payment, "");
+          writeCell(rowIndex, columns.concession, "");
+          exportedCount++;
+        });
+        const range = worksheet["!ref"] ? XLSX.utils.decode_range(worksheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: headerIndex, c: headerRow.length - 1 } };
+        range.e.c = Math.max(range.e.c, ...Object.values(columns));
+        worksheet["!ref"] = XLSX.utils.encode_range(range);
+      });
+      XLSX.writeFile(outputWorkbook, `demand-bills-${nextMonthCode}.xlsx`);
+      $("status").textContent = `Next month Excel prepared with ${selectedSheets.length} worksheet(s) and ${exportedCount} student(s). Balances carried forward; payment and concession blank.`;
+    } catch (error) {
+      alert(error?.message || "Could not create the next month Excel file.");
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  });
 
   $("sampleBtn").addEventListener("click", () => {
     const csv = [STUDENT_TEMPLATE_HEADERS.join(","),
@@ -2468,7 +2660,7 @@
     ["quickBillDate", "billDate"],
     ["quickBillingMonth", "billingMonth"],
     ["quickDueDate", "dueDate"],
-    ["quickSkipZeroBills", "skipZeroBills"],
+    ["quickDemandBillGenerationMode", "demandBillGenerationMode"],
     ["quickHideZeroFeeItems", "hideZeroFeeItems"],
     ["quickShowTotalValue", "showTotalValue"]
   ];

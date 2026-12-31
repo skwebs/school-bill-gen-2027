@@ -70,6 +70,7 @@
 <div class="import-secondary-actions">
 <button class="secondary" id="sampleBtn" type="button">Download CSV template</button>
 <button class="secondary" id="sampleXlsxBtn" type="button">Download Excel template</button>
+<button class="secondary" hidden id="downloadNextMonthXlsxBtn" type="button">Download Excel for Next Month</button>
 <button class="secondary" disabled="" id="clearBtn" type="button">Clear imported data</button>
 <button aria-label="Remap previously imported file" class="secondary" hidden="True" id="remapImportedFileBtn" type="button">Remap imported file</button></div>
 <span id="status" role="status">Import an Excel or CSV file to generate demand bills.</span>
@@ -81,7 +82,7 @@
   </div>
 </div>
 <div class="hint">
-    Excel/CSV headers: name, class, roll, month, tuition, transport, generator, examination, annual, previousDues.
+    Excel/CSV headers: name, class, section, roll, month, tuition, transport, generator, examination, annual, previousDues, payment, concession.
     Choose one or more worksheets during import (internet is required to load the Excel reader on first use). Amounts are in rupees. Four bills are placed on each A4 portrait page.
   </div>
 </div>
@@ -105,9 +106,14 @@
 <option value="blank">Convert 0 to blank</option>
 </select>
 </div>
-<div class="field toggle-field">
-<input checked="" id="skipZeroBills" type="checkbox"/>
-<label for="skipZeroBills">Skip bills with ₹0 total</label>
+<div class="field">
+<label for="demandBillGenerationMode">Demand Bill Generation</label>
+<select id="demandBillGenerationMode">
+<option value="dues">Only students with outstanding dues</option>
+<option value="dues-paid">Students with dues and fully paid students</option>
+<option value="all">All students</option>
+</select>
+<small class="settings-note">Controls which students appear in the preview and generated print/PDF. Payment records and advance-credit carry-forward are not changed.</small>
 </div>
 <div class="field toggle-field">
 <input checked="" id="hideZeroFeeItems" type="checkbox"/>
@@ -270,7 +276,7 @@
     <button class="secondary" id="applyGoogleFontBtn" type="button">Load Google Font</button>
     <small class="settings-note" id="googleFontStatus" aria-live="polite">Only HTTPS CSS URLs from fonts.googleapis.com are accepted.</small>
   </div>
-  <div class="field">
+  <div class="field" hidden>
     <label for="billCustomFontFiles">Upload custom fonts</label>
     <input id="billCustomFontFiles" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple/>
     <small class="settings-note">TTF, OTF, WOFF and WOFF2. Files are stored in this browser and are not uploaded to a server.</small>
@@ -280,6 +286,23 @@
     <select id="uploadedBillFont"></select>
     <button class="secondary" id="removeUploadedBillFontBtn" type="button">Remove selected uploaded font</button>
   </div>
+</div>
+<div class="settings-subheading">Payment handling</div>
+<div class="field">
+<label for="paymentExcessPolicy">Payment exceeds bill amount</label>
+<select id="paymentExcessPolicy">
+<option value="reject" selected>Not Allowed — reject excess payment</option>
+<option value="credit">Allowed with Warning — carry excess as advance credit</option>
+</select>
+<small class="settings-note">Payment Received is the total amount received against previous dues and current-month fees. Advance credit is carried into the next month as a negative Previous Dues amount.</small>
+</div>
+<div class="field">
+<label for="concessionDisplayMode">Concession Display on Demand Bill</label>
+<select id="concessionDisplayMode">
+<option value="tuition" selected>Deduct concession from tuition fee</option>
+<option value="separate">Show concession separately</option>
+</select>
+<small class="settings-note">Choose whether concession reduces the displayed tuition fee or appears as a separate deduction. Payment Received and Advance Credit are never printed on Demand Bills.</small>
 </div>
 <div class="settings-subheading">Student details layout</div>
 <div class="field">
@@ -414,7 +437,7 @@
 <label class="quick-date-deadline">Due Date<input id="quickDueDate" type="date"/></label>
 </div></div>
 <div class="quick-setting-group"><strong>Bill output</strong>
-<label class="quick-toggle"><input id="quickSkipZeroBills" type="checkbox"/> Skip bills with ₹0 total</label>
+<label>Demand Bill Generation<select id="quickDemandBillGenerationMode"><option value="dues">Only students with outstanding dues</option><option value="dues-paid">Students with dues and fully paid students</option><option value="all">All students</option></select></label>
 <label class="quick-toggle"><input id="quickHideZeroFeeItems" type="checkbox"/> Hide fee items with ₹0 value</label>
 <label class="quick-toggle"><input id="quickShowTotalValue" type="checkbox"/> Show total value on bill</label>
 </div>
