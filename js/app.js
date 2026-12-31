@@ -1049,7 +1049,7 @@
       zeroDisplayMode: savedAppSettings.zeroDisplayMode,
       showTotalValue: savedAppSettings.showTotalValue,
       showOnlyAvailableFees: savedAppSettings.showOnlyAvailableFees,
-      skipZeroBills: savedAppSettings.skipZeroBills,
+      demandBillGenerationMode: savedAppSettings.demandBillGenerationMode || (savedAppSettings.skipZeroBills === false ? "all" : "dues"),
       hideZeroFeeItems: savedAppSettings.hideZeroFeeItems,
       sampleCount: savedAppSettings.sampleCount,
       staticTextColor: savedAppSettings.staticTextColor,
@@ -1086,7 +1086,7 @@
       zeroDisplayMode: $("zeroDisplayMode").value,
       showTotalValue: $("showTotalValue").checked,
       showOnlyAvailableFees: $("showOnlyAvailableFees").checked,
-      skipZeroBills: $("skipZeroBills").checked,
+      demandBillGenerationMode: $("demandBillGenerationMode").value,
       hideZeroFeeItems: $("hideZeroFeeItems").checked,
       sampleCount: $("sampleCount").value,
       staticTextColor: $("staticTextColor")?.value || "#526174",
@@ -1205,18 +1205,23 @@
     const validRecords = sourceRecords.filter(student => !invalidStudents.has(student));
     const skippedRequiredCount = lastRequiredFieldIssues.length;
     const skippedPaymentCount = paymentPolicyIssues.length;
-    const skippedZeroCount = $("skipZeroBills").checked
-      ? validRecords.filter(student => getStudentBillTotal(student) === 0).length : 0;
-    const displayRecords = $("skipZeroBills").checked
-      ? validRecords.filter(student => getStudentBillTotal(student) !== 0) : validRecords;
+    const demandBillGenerationMode = $("demandBillGenerationMode").value || "dues";
+    const shouldGenerateDemandBill = student => {
+      const balance = getStudentBillTotal(student);
+      if (demandBillGenerationMode === "dues-paid") return balance >= 0;
+      if (demandBillGenerationMode === "all") return true;
+      return balance > 0;
+    };
+    const skippedByGenerationCount = validRecords.filter(student => !shouldGenerateDemandBill(student)).length;
+    const displayRecords = validRecords.filter(shouldGenerateDemandBill);
     if (!displayRecords.length) {
       const paymentMessage = paymentPolicyIssues.length
         ? paymentPolicyIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: ${item.reason}${item.excess > 0 ? " Excess ₹" + item.excess.toFixed(2) : ""}`).join(" ")
         : "";
       const emptyMessage = paymentMessage || (skippedRequiredCount
         ? `${skippedRequiredCount} student record(s) skipped because required details are missing.`
-        : sourceRecords.length && skippedZeroCount
-          ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
+        : sourceRecords.length && skippedByGenerationCount
+          ? `${skippedByGenerationCount} student bill(s) were excluded by the Demand Bill Generation setting.`
           : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.");
       $("upiGeneratedPayloadText").value = "No QR payload is currently generated.";
       $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
@@ -1239,10 +1244,10 @@
     const requiredSkipNote = skippedRequiredCount ? ` · ${skippedRequiredCount} record(s) skipped: required details missing` : "";
     const paymentSkipNote = skippedPaymentCount ? ` · ${skippedPaymentCount} record(s) rejected: payment exceeds bill amount` : "";
     const creditWarningNote = !showSamplePreview && $("paymentExcessPolicy").value === "credit" && displayRecords.some(student => getStudentBillTotal(student) < 0) ? " · Advance credit shown and carried forward" : "";
-    const zeroSkipNote = skippedZeroCount ? ` · ${skippedZeroCount} zero-amount bill(s) skipped` : "";
+    const generationSkipNote = skippedByGenerationCount ? ` · ${skippedByGenerationCount} student(s) excluded by Demand Bill Generation setting` : "";
     $("status").textContent = showSamplePreview
       ? `Sample preview · ${displayRecords.length} bill(s) shown${requiredSkipNote}${zeroSkipNote} · Illustrative data only; imported data is unchanged.`
-      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${paymentSkipNote}${zeroSkipNote}${creditWarningNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
+      : `${displayRecords.length} bill(s) ready${requiredSkipNote}${paymentSkipNote}${generationSkipNote}${creditWarningNote} · ${Math.ceil(displayRecords.length / 4)} A4 page(s).`;
     $("printBtn").disabled = false;
     $("clearBtn").disabled = records.length === 0;
     const payloadStudent = displayRecords[0];
@@ -2239,7 +2244,7 @@
   $("emptyAmountMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("zeroDisplayMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("showTotalValue").addEventListener("change", () => { saveAppSettings(); render(); });
-  $("skipZeroBills").addEventListener("change", () => { saveAppSettings(); render(); });
+  $("demandBillGenerationMode").addEventListener("change", () => { saveAppSettings(); render(); });
   $("showOnlyAvailableFees").addEventListener("change", () => { saveAppSettings(); render(); });
   $("hideZeroFeeItems").addEventListener("change", () => { saveAppSettings(); render(); });
   $("addExtraFeeBtn").addEventListener("click", () => {
@@ -2557,7 +2562,7 @@
     ["quickBillDate", "billDate"],
     ["quickBillingMonth", "billingMonth"],
     ["quickDueDate", "dueDate"],
-    ["quickSkipZeroBills", "skipZeroBills"],
+    ["quickDemandBillGenerationMode", "demandBillGenerationMode"],
     ["quickHideZeroFeeItems", "hideZeroFeeItems"],
     ["quickShowTotalValue", "showTotalValue"]
   ];
