@@ -1960,6 +1960,12 @@
         }
         @media print {
           html, body { width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
+          /* The copied application print CSS hides all direct body children.
+             Keep the isolated preview container visible in the print tree. */
+          body > main.print-preview-scroll {
+            display: block !important;
+            visibility: visible !important;
+          }
           /* The application's copied print CSS hides every direct body child
              except #pages. Our isolated print document uses .print-page
              wrappers, so explicitly keep those wrappers in the print tree. */
