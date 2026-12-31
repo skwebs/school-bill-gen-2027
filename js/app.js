@@ -1664,6 +1664,12 @@
   $("importConfirm").addEventListener("click", async () => {
     try {
       if (!pendingImportReview?.validRecords?.length) throw new Error("There are no valid records to import.");
+      const paymentIssues = pendingImportReview.validRecords.map(getPaymentPolicyIssue).filter(Boolean);
+      if (paymentIssues.length && $("paymentExcessPolicy").value === "reject") {
+        const examples = paymentIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: excess ₹${item.excess.toFixed(2)}`).join("; ");
+        throw new Error(`${paymentIssues.length} payment amount(s) exceed the amount due. Correct the Excel/CSV values and import again. ${examples}`);
+      }
+      if (paymentIssues.length && $("paymentExcessPolicy").value === "credit" && !window.confirm(`${paymentIssues.length} payment(s) exceed the amount due. The excess will be shown as advance credit and carried into next month. Continue?`)) return;
       const replaceExisting = records.length > 0;
       const actionLabel = isRemappingImportedSource ? "remap" : "import";
       if (replaceExisting && !window.confirm(
