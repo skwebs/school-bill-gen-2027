@@ -1210,11 +1210,14 @@
     const displayRecords = $("skipZeroBills").checked
       ? validRecords.filter(student => getStudentBillTotal(student) !== 0) : validRecords;
     if (!displayRecords.length) {
-      const emptyMessage = skippedRequiredCount
+      const paymentMessage = paymentPolicyIssues.length
+        ? paymentPolicyIssues.slice(0, 5).map(item => `${item.student.name || "Unnamed student"}: ${item.reason}${item.excess > 0 ? " Excess ₹" + item.excess.toFixed(2) : ""}`).join(" ")
+        : "";
+      const emptyMessage = paymentMessage || (skippedRequiredCount
         ? `${skippedRequiredCount} student record(s) skipped because required details are missing.`
         : sourceRecords.length && skippedZeroCount
           ? `${skippedZeroCount} student bill(s) were skipped because their total is ₹0. Turn off “Skip bills with ₹0 total” to include them.`
-          : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.";
+          : "Import an Excel (.xlsx / .xls) or CSV file, or select Preview sample bill to inspect the layout.");
       $("upiGeneratedPayloadText").value = "No QR payload is currently generated.";
       $("upiGeneratedPayloadStudent").textContent = "No visible student bill is available for payload preview.";
       $("pages").innerHTML = `<div class="empty-state"><strong>${sourceRecords.length ? "No printable bills remain" : "No demand bills generated yet"}</strong>${emptyMessage}</div>`;
