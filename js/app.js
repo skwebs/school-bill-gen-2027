@@ -1962,7 +1962,7 @@
           html, body { width: 210mm !important; min-width: 210mm !important; background: #fff !important; }
           /* The copied application print CSS hides all direct body children.
              Keep the isolated preview container visible in the print tree. */
-          body > main.print-preview-scroll {
+          body > main.print-preview-scroll:not(.toolbar):not(#pages):not(#importWizard) {
             display: block !important;
             visibility: visible !important;
           }
