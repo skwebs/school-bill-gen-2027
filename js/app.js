@@ -730,10 +730,10 @@
         <thead><tr><th class="num">S.N</th><th class="particular">Particulars</th><th class="amount">Amount (₹)</th></tr></thead>
         <tbody>${feeRows}<tr class="flex-space"><td></td><td></td><td></td></tr></tbody>
         <tfoot>
-           ${deduction > 0 ? `
+           ${deduction > 0 || payment > 0 ? `
              <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
-             <tr class="summary-row deduction-row"><td colspan="2">PAYMENT RECEIVED</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(paymentDisplay) : ""}</td></tr>
-             <tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>
+             ${payment > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">PAYMENT RECEIVED</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(paymentDisplay) : ""}</td></tr>` : ""}
+             ${deduction > 0 ? `<tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>` : ""}
              <tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
            ` : `
              <tr class="net-payable-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked && subtotal !== null ? escapeHtml(subtotalDisplay) : ""}</td></tr>
@@ -1339,6 +1339,8 @@
       realButton.title = records.length === 0 ? "Import student data to preview real bills" : "Preview imported student bills";
     }
     updateRemapImportedButton();
+    const nextMonthButton = $("downloadNextMonthXlsxBtn");
+    if (nextMonthButton) nextMonthButton.hidden = showSamplePreview || records.length === 0;
   }
 
   function openImportWizard(sheets, fileName, options = {}) {
@@ -2387,6 +2389,43 @@
     }
   ];
   const STUDENT_TEMPLATE_ROWS = STUDENT_TEMPLATE_SHEETS.flatMap(sheet => sheet.rows);
+
+  $("downloadNextMonthXlsxBtn")?.addEventListener("click", async () => {
+    const button = $("downloadNextMonthXlsxBtn");
+    if (!records.length) { alert("Import student records and generate bills before exporting the next month file."); return; }
+    const currentMonth = $("billingMonth").value;
+    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(currentMonth)) {
+      alert("Select a valid billing month before exporting the next month file.");
+      return;
+    }
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing Excel…";
+    try {
+      const XLSX = await loadXlsxLibrary();
+      const [year, month] = currentMonth.split("-").map(Number);
+      const nextDate = new Date(year, month, 1);
+      const nextMonth = nextDate.toLocaleDateString("en-IN", { month: "long" });
+      const nextMonthCode = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}`;
+      const headers = ["name", "fatherName", "class", "section", "roll", "month", "tuition", "transport", "generator", "examination", "annual", "previousDues", "payment", "concession"];
+      const rows = records.map(student => [
+        student.name || "", student.fatherName || "", student.className || "", student.section || "", student.roll || "",
+        nextMonth, student.tuition ?? "", student.transport ?? "", student.generator ?? "", "", "",
+        Number(getStudentBillTotal(student).toFixed(2)), "", ""
+      ]);
+      const workbook = XLSX.utils.book_new();
+      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      worksheet["!cols"] = headers.map(header => ({ wch: Math.max(13, header.length + 2) }));
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Next Month");
+      XLSX.writeFile(workbook, `demand-bills-${nextMonthCode}.xlsx`);
+      $("status").textContent = `Next month Excel prepared for ${rows.length} student(s). Outstanding balances and recurring fees are carried forward.`;
+    } catch (error) {
+      alert(error?.message || "Could not create the next month Excel file.");
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  });
 
   $("sampleBtn").addEventListener("click", () => {
     const csv = [STUDENT_TEMPLATE_HEADERS.join(","),
