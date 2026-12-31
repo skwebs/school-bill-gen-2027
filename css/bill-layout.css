@@ -2030,3 +2030,23 @@
 .bill .redesign-period-row > span:last-child {
   text-align: right !important;
 }
+
+
+/* Prevent the date value from expanding into the Month column in print/PDF. */
+.bill .redesign-period-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  column-gap: 4mm !important;
+}
+.bill .redesign-period-row > span {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 1mm !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+.bill .redesign-period-row > span:first-child {
+  justify-content: flex-start !important;
+}
+.bill .redesign-period-row > span:last-child {
+  justify-content: flex-end !important;
+}
