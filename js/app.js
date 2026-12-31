@@ -452,6 +452,7 @@
     ["examination", "Examination Fee", ["examination", "examinationfee", "examfee"]],
     ["annual", "Annual Fee", ["annual", "annualcharge", "annualfee"]],
     ["previousDues", "Previous Dues", ["previousdues", "previousdue", "dues", "balance"]],
+    ["payment", "Payment Received", ["payment", "paymentreceived", "paid", "amountpaid"]],
     ["concession", "Concession / Deduction", ["concession", "discount", "deduction", "feeconcession", "scholarship"]]
   ];
 
@@ -498,7 +499,7 @@
           className: get("className"), section: get("section"), roll: get("roll"),
           month: get("month"), tuition: get("tuition"), transport: get("transport"),
           generator: get("generator"), examination: get("examination"),
-          annual: get("annual"), previousDues: get("previousDues"),
+          annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"),
           concession: get("concession")
         };
       });
@@ -595,9 +596,13 @@
       const value = Number(text);
       return sum + (Number.isFinite(value) ? value : 0);
     }, 0);
-    const deductionText = String(student.concession ?? "").replace(/,/g, "").trim();
-    const deduction = deductionText === "" ? 0 : Number(deductionText);
-    return Math.max(0, subtotal - (Number.isFinite(deduction) ? Math.max(0, deduction) : 0));
+    const paymentText = String(student.payment ?? "").replace(/,/g, "").trim();
+    const payment = paymentText === "" ? 0 : Number(paymentText);
+    const concessionText = String(student.concession ?? "").replace(/,/g, "").trim();
+    const concession = concessionText === "" ? 0 : Number(concessionText);
+    const safePayment = Number.isFinite(payment) ? Math.max(0, payment) : 0;
+    const safeConcession = Number.isFinite(concession) ? Math.max(0, concession) : 0;
+    return Math.max(0, subtotal - safePayment - safeConcession);
   }
 
   function amountInWordsIndian(value) {
@@ -650,10 +655,13 @@
     });
     const hasAmounts = feeItems.some(([, key]) => isProvided(key));
     const subtotal = hasAmounts || zeroMode ? values.reduce((sum, n) => sum + n, 0) : null;
+    const paymentRaw = String(student.payment ?? "").replace(/,/g, "").trim();
+    const paymentValue = paymentRaw === "" ? 0 : Number(paymentRaw);
+    const payment = Number.isFinite(paymentValue) ? Math.max(0, paymentValue) : 0;
     const deductionRaw = String(student.concession ?? "").replace(/,/g, "").trim();
     const deductionValue = deductionRaw === "" ? 0 : Number(deductionRaw);
     const deduction = Number.isFinite(deductionValue) ? Math.max(0, deductionValue) : 0;
-    const total = subtotal === null ? null : Math.max(0, subtotal - deduction);
+    const total = subtotal === null ? null : Math.max(0, subtotal - payment - deduction);
     const totalParts = total === null ? { rs: "", ps: "" } : money(total);
     const formatAmount = value => {
       if (value === "" || value === null || value === undefined) return "";
@@ -661,6 +669,7 @@
       return Number.isFinite(n) ? "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     };
     const subtotalDisplay = subtotal === null ? "" : "₹" + subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const paymentDisplay = payment > 0 ? "₹" + payment.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const deductionDisplay = deduction > 0 ? "₹" + deduction.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const feeRows = visibleFeeItems.map(([label, key], i) => {
       const rawValue = feeValue(key);
@@ -723,6 +732,7 @@
         <tfoot>
            ${deduction > 0 ? `
              <tr class="summary-row subtotal-row"><td colspan="2">TOTAL</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(subtotalDisplay) : ""}</td></tr>
+             <tr class="summary-row deduction-row"><td colspan="2">PAYMENT RECEIVED</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(paymentDisplay) : ""}</td></tr>
              <tr class="summary-row deduction-row"><td colspan="2">CONCESSION / OTHER DEDUCTION</td><td class="amount">${$("showTotalValue").checked ? escapeHtml(deductionDisplay) : ""}</td></tr>
              <tr class="net-payable-row"><td colspan="2">NET PAYABLE AMOUNT</td><td class="amount">${$("showTotalValue").checked && total !== null ? "₹" + Number(total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}</td></tr>
            ` : `
@@ -1544,7 +1554,7 @@
             name, fatherName: get("fatherName"), className: get("className"), section: get("section"),
             roll: get("roll"), month: get("month"), tuition: get("tuition"),
             transport: get("transport"), generator: get("generator"), examination: get("examination"),
-            annual: get("annual"), previousDues: get("previousDues"), concession: get("concession")
+            annual: get("annual"), previousDues: get("previousDues"), payment: get("payment"), concession: get("concession")
           });
         }
         processedRows++;
@@ -2322,7 +2332,7 @@
   });
   const STUDENT_TEMPLATE_HEADERS = [
     "name", "class", "section", "roll", "month", "tuition", "transport",
-    "generator", "examination", "annual", "previousDues", "concession"
+    "generator", "examination", "annual", "previousDues", "payment", "concession"
   ];
   // Each worksheet represents one school class. Different rows deliberately
   // exercise concessions, previous dues, blank values, zero values and fee mixes.
